@@ -1181,3 +1181,13 @@ select h.code, h.name, 'expense', (select id from public.chart_of_accounts where
 insert into public.expense_heads (account_id, category)
 select a.id, h.cat::public.expense_category from _heads h join public.chart_of_accounts a on a.code = h.code;
 drop table _heads;
+
+-- Backfill profiles for users who signed up before this migration ran
+-- (the earliest becomes admin, the rest viewers).
+insert into public.profiles (id, email, full_name, role)
+select u.id, u.email,
+       coalesce(u.raw_user_meta_data ->> 'full_name', split_part(u.email, '@', 1)),
+       case when row_number() over (order by u.created_at) = 1
+                 and not exists (select 1 from public.profiles) then 'admin' else 'viewer' end::public.app_role
+from auth.users u
+on conflict (id) do nothing;
