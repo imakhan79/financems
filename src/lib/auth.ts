@@ -26,7 +26,12 @@ export const requireProfile = cache(async (): Promise<SessionProfile> => {
     if (!rpc.error) ({ data, error } = await fetchProfile())
   }
   if (error) console.error("[auth] profile lookup failed:", error.message)
-  if (!data) redirect("/login?error=no_profile")
+  if (!data) {
+    // getClaims only checks the token signature; ask the auth server whether the user still exists.
+    const { data: live, error: userError } = await supabase.auth.getUser()
+    if (!live.user || userError) redirect("/auth/signout")
+    redirect("/login?error=no_profile")
+  }
   return data as SessionProfile
 })
 

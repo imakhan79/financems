@@ -3,6 +3,11 @@ import { LoginForm } from "./login-form"
 
 export const metadata: Metadata = { title: "Sign in" }
 
+const ERROR_MESSAGES: Record<string, string> = {
+  no_profile: "Your account has no profile yet. Contact an administrator.",
+  session_expired: "Your session was for an account that no longer exists. Please sign in again.",
+}
+
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams
   const next = typeof sp.next === "string" ? sp.next : "/dashboard"
@@ -26,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <p className="text-xs text-sidebar-foreground/50">© {new Date().getFullYear()} ABC Enterprise</p>
       </section>
       <section className="flex items-center justify-center p-6">
-        <LoginForm next={next} initialError={error === "no_profile" ? "Your account has no profile yet. Contact an administrator." : error} />
+        <LoginForm next={next} initialError={error && Object.hasOwn(ERROR_MESSAGES, error) ? ERROR_MESSAGES[error] : error} />
       </section>
     </main>
   )
