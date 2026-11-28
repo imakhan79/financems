@@ -16,7 +16,7 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         {breadcrumbs && (
           <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
@@ -37,7 +37,8 @@ export function PageHeader({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {/* Breadcrumb row is 20px (16px line + 4px gap): offset so actions line up with the 32px title row. */}
+      {actions && <div className={cn("flex shrink-0 flex-wrap items-center gap-2", breadcrumbs && "sm:mt-5")}>{actions}</div>}
     </div>
   )
 }

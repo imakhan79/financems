@@ -103,12 +103,12 @@ export function InvoiceForm({
           </Button>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_5rem_7rem_4.5rem_4.5rem_7rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground lg:grid">
+          <div className="hidden grid-cols-[minmax(0,1.8fr)_minmax(0,1.6fr)_5rem_7rem_4.5rem_4.5rem_7rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground lg:grid">
             <span>Description</span><span>Revenue account</span><span className="text-right">Qty</span><span className="text-right">Unit price</span>
             <span className="text-right">Disc %</span><span className="text-right">Tax %</span><span className="text-right">Amount</span><span />
           </div>
           {lines.map((l, i) => (
-            <div key={l.key} className="grid gap-2 rounded-lg border p-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_5rem_7rem_4.5rem_4.5rem_7rem_2rem] lg:border-0 lg:p-0">
+            <div key={l.key} className="grid gap-2 rounded-lg border p-2 lg:items-center lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1.6fr)_5rem_7rem_4.5rem_4.5rem_7rem_2rem] lg:border-0 lg:p-0">
               <Input aria-label={`Item ${i + 1} description`} value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} required maxLength={300} placeholder="Item or service" />
               <NativeSelect aria-label={`Item ${i + 1} revenue account`} value={l.revenue_account_id} onChange={(e) => update(l.key, { revenue_account_id: e.target.value })} required>
                 {revenueAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}

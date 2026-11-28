@@ -134,9 +134,9 @@ export function VoucherForm({
     <form action={action} className="grid gap-4">
       <input type="hidden" name="payload" value={payload} />
       <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-3">
           {mode !== "journal" && (
-            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
+            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-3">
               <span className="text-sm font-medium">{mode === "payment" ? "Pay from" : "Receive into"}</span>
               <div role="radiogroup" className="inline-flex w-fit rounded-lg border p-0.5">
                 {(["bank", "cash"] as const).map((c) => (
@@ -199,7 +199,7 @@ export function VoucherForm({
               </Field>
             </>
           )}
-          <Field label="Narration" htmlFor="v-narr" className="sm:col-span-2 lg:col-span-4">
+          <Field label="Narration" htmlFor="v-narr" className="sm:col-span-2 lg:col-span-3">
             <Textarea id="v-narr" rows={2} value={narration} onChange={(e) => setNarration(e.target.value)} maxLength={500} placeholder="What is this voucher for?" />
           </Field>
         </CardContent>
@@ -226,7 +226,7 @@ export function VoucherForm({
           {lines.map((l, idx) => {
             const sub = needsParty(l.account_id)
             return (
-              <div key={l.key} className="grid gap-2 rounded-lg border p-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_8rem_8rem_minmax(0,1.3fr)_2rem] md:border-0 md:p-0">
+              <div key={l.key} className="grid gap-2 rounded-lg border p-2 md:items-center md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_8rem_8rem_minmax(0,1.3fr)_2rem] md:border-0 md:p-0">
                 <NativeSelect aria-label={`Line ${idx + 1} account`} value={l.account_id} onChange={(e) => update(l.key, { account_id: e.target.value, entity_id: "" })} required>
                   <option value="">Select account…</option>
                   {accountOptions(l.account_id)}
@@ -252,7 +252,7 @@ export function VoucherForm({
             )
           })}
 
-          <div className="mt-2 grid gap-1 border-t pt-3 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_8rem_8rem_minmax(0,1.3fr)_2rem] md:gap-2">
+          <div className="mt-2 grid gap-1 border-t pt-3 text-sm md:items-center md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_8rem_8rem_minmax(0,1.3fr)_2rem] md:gap-2">
             <span className="font-medium md:col-span-2">Totals</span>
             <span className="text-right tabular-nums">{formatMoney(dr / 100, { currency: false })}</span>
             <span className="text-right tabular-nums">{formatMoney(cr / 100, { currency: false })}</span>

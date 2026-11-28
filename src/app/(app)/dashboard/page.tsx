@@ -134,11 +134,11 @@ export default async function DashboardPage() {
             <CardTitle>Where money goes</CardTitle>
             <CardDescription>Top expense accounts, last 12 months</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-1 flex-col">
             {expenseBreakdown.length ? (
               <ExpenseBreakdownChart data={expenseBreakdown} />
             ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">No expenses posted yet.</p>
+              <p className="flex flex-1 items-center justify-center py-16 text-center text-sm text-muted-foreground">No expenses posted yet.</p>
             )}
           </CardContent>
         </Card>
@@ -175,7 +175,7 @@ export default async function DashboardPage() {
             <CardTitle>Bank balances</CardTitle>
             <CardDescription>Current ledger balance per account</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-1 flex-col">
             {banks.length ? (
               <ul className="divide-y">
                 {banks.map((b) => (
@@ -189,7 +189,7 @@ export default async function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">
+              <p className="flex flex-1 items-center justify-center gap-1 py-8 text-center text-sm text-muted-foreground">
                 No bank accounts yet.{" "}
                 <Link className="underline underline-offset-4" href="/heads-of-accounts/banks">
                   Add one
@@ -204,7 +204,7 @@ export default async function DashboardPage() {
             <CardTitle>Invoices due next</CardTitle>
             <CardDescription>Oldest unpaid first</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-1 flex-col">
             {openBills.length ? (
               <ul className="divide-y">
                 {openBills.slice(0, 6).map((b) => (
@@ -223,7 +223,7 @@ export default async function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">Nothing outstanding.</p>
+              <p className="flex flex-1 items-center justify-center py-8 text-center text-sm text-muted-foreground">Nothing outstanding.</p>
             )}
           </CardContent>
         </Card>

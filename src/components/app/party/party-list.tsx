@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatMoney, toNumber } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import type { EntityBalance, InvoiceRow } from "@/lib/types"
 import { PartyFields } from "./party-fields"
 import { createParty } from "./actions"
@@ -57,7 +58,7 @@ export async function PartyList({ type }: { type: "vendor" | "customer" }) {
         breadcrumbs={[{ label: "Heads of Accounts" }, { label }]}
         actions={add}
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className={cn("mb-4 grid gap-3", isVendor ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
         <Stat label={isVendor ? "Total payable" : "Total receivable"} value={formatMoney(total)} />
         <Stat label="Active" value={String(rows.filter((r) => r.is_active).length)} />
         {!isVendor && <Stat label="Overdue invoices" value={formatMoney([...overdue.values()].reduce((a, b) => a + b, 0))} />}

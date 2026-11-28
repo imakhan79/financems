@@ -174,7 +174,7 @@ export function AccountsTable({
                         >
                           <AccountFields account={a} parents={accounts} />
                         </FormDialog>
-                        {!a.is_system && !a.has_activity && (
+                        {!a.is_system && !a.has_activity ? (
                           <ActionButton
                             variant="ghost"
                             size="icon-sm"
@@ -184,6 +184,9 @@ export function AccountsTable({
                           >
                             <Trash2 />
                           </ActionButton>
+                        ) : (
+                          // Keep the edit button in the same column on rows that can't be deleted.
+                          <span aria-hidden className="size-7 shrink-0" />
                         )}
                       </div>
                     </TableCell>
