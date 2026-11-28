@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -50,43 +50,47 @@
 }
 
 :root {
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.18 0.02 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 260);
-  --primary: oklch(0.45 0.15 262);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.01 255);
-  --secondary-foreground: oklch(0.25 0.03 260);
-  --muted: oklch(0.955 0.008 255);
-  --muted-foreground: oklch(0.5 0.02 258);
-  --accent: oklch(0.95 0.015 255);
-  --accent-foreground: oklch(0.25 0.03 260);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.91 0.01 255);
-  --input: oklch(0.89 0.012 255);
-  --ring: oklch(0.6 0.13 262);
-  /* Chart series: revenue, expense, then neutrals */
-  --chart-1: oklch(0.55 0.16 262);
-  --chart-2: oklch(0.72 0.15 65);
-  --chart-3: oklch(0.6 0.12 175);
-  --chart-4: oklch(0.6 0.2 25);
-  --chart-5: oklch(0.65 0.02 258);
-  --positive: oklch(0.55 0.14 155);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.22 0.04 262);
-  --sidebar-foreground: oklch(0.96 0.01 255);
-  --sidebar-primary: oklch(0.6 0.16 262);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.29 0.045 262);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.32 0.04 262);
-  --sidebar-ring: oklch(0.6 0.16 262);
+  /* Plum & teal palette (Odoo-inspired, own shades): plum primary, teal secondary,
+     grey-900 headings, grey-700 body text, light grey surfaces. */
+  --background: #f8f9fa;
+  --foreground: #374151;
+  --heading: #111827;
+  --card: #ffffff;
+  --card-foreground: #374151;
+  --popover: #ffffff;
+  --popover-foreground: #374151;
+  --primary: #6a4878;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #6a4878;
+  --muted: #f3f4f6;
+  --muted-foreground: #6b7280;
+  --accent: #f1ecf4;
+  --accent-foreground: #523863;
+  --destructive: #d44c59;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: #9a7aab;
+  /* Chart series: revenue (teal), expense (plum), then supporting tones */
+  --chart-1: #0b7b7c;
+  --chart-2: #6a4878;
+  --chart-3: #e9a23b;
+  --chart-4: #d44c59;
+  --chart-5: #9ca3af;
+  --positive: #0b7b7c;
+  --radius: 0.5rem;
+  --sidebar: #3f2b4d;
+  --sidebar-foreground: #f4eff7;
+  --sidebar-primary: #0b7b7c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #553d66;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #5b456b;
+  --sidebar-ring: #16a9a6;
 }
 
 .dark {
+  --heading: oklch(0.985 0 0);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -130,5 +134,28 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Headings a step darker than body text for clear hierarchy. */
+  h1, h2, h3 {
+    color: var(--heading);
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons; restore it so controls read as clickable. */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), select:not(:disabled), summary, label[for] {
+    cursor: pointer;
+  }
+  button:disabled, select:disabled, input:disabled {
+    cursor: not-allowed;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

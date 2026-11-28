@@ -27,6 +27,14 @@ const axis = { stroke: "var(--muted-foreground)", fontSize: 12, tickLine: false,
 
 export function RevenueExpenseChart({ data }: { data: MonthPoint[] }) {
   const rows = data.map((d) => ({ ...d, net: d.revenue - d.expense }))
+  if (rows.every((r) => r.revenue === 0 && r.expense === 0)) {
+    return (
+      <div className="flex h-72 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center">
+        <p className="text-sm font-medium">No activity in the last 12 months</p>
+        <p className="max-w-xs text-xs text-muted-foreground">Post a payment or receipt voucher, or issue an invoice, and the monthly trend appears here.</p>
+      </div>
+    )
+  }
   return (
     <div className="h-72 w-full" role="img" aria-label="Monthly revenue and expenses for the last 12 months">
       <ResponsiveContainer width="100%" height="100%">
@@ -43,7 +51,7 @@ export function RevenueExpenseChart({ data }: { data: MonthPoint[] }) {
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
           <Bar dataKey="revenue" name="Revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
           <Bar dataKey="expense" name="Expenses" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Line dataKey="net" name="Net" stroke="var(--foreground)" strokeWidth={2} dot={false} type="monotone" />
+          <Line dataKey="net" name="Net" stroke="var(--chart-3)" strokeWidth={2} dot={false} type="monotone" />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

@@ -8,6 +8,11 @@ import { useUiStore } from "@/stores/ui-store"
 import { signOut } from "@/app/login/actions"
 import type { SessionProfile } from "@/lib/auth"
 
+function initials(name: string) {
+  const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?"
+}
+
 export function Topbar({ profile }: { profile: SessionProfile }) {
   const open = useUiStore((s) => s.mobileNavOpen)
   const setOpen = useUiStore((s) => s.setMobileNavOpen)
@@ -20,9 +25,12 @@ export function Topbar({ profile }: { profile: SessionProfile }) {
         <div className="flex-1" />
         <div className="flex items-center gap-3 text-sm">
           <div className="hidden text-right sm:block">
-            <div className="font-medium leading-tight">{profile.full_name ?? profile.email}</div>
+            <div className="font-medium leading-tight text-[var(--heading)]">{profile.full_name ?? profile.email}</div>
             <div className="text-xs text-muted-foreground">{profile.email}</div>
           </div>
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            {initials(profile.full_name ?? profile.email ?? "?")}
+          </span>
           <Badge variant="secondary" className="capitalize">
             {profile.role}
           </Badge>

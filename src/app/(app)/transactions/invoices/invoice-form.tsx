@@ -144,13 +144,18 @@ export function InvoiceForm({
       </Card>
 
       {state.error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="submit" name="intent" value="draft" variant="outline" size="lg" disabled={pending}>
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Invoice total <span className="font-semibold text-foreground tabular-nums">{formatMoney(sum("total"))}</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" name="intent" value="draft" variant="outline" size="lg" disabled={pending}>
           Save draft
         </Button>
         <Button type="submit" name="intent" value="issue" size="lg" disabled={pending || sum("total") <= 0}>
           {pending ? "Saving…" : "Save & issue"}
         </Button>
+        </div>
       </div>
     </form>
   )

@@ -95,9 +95,10 @@ function ModuleItem({ mod, collapsed, onNavigate }: { mod: NavModule; collapsed:
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "block rounded-md px-3 py-1.5 text-sm transition-colors",
+                    "relative block rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                     active
-                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      ? // Teal bar over the group's left rule marks the current page.
+                        "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-[13px] before:w-0.5 before:rounded-full before:bg-sidebar-ring"
                       : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                   )}
                 >

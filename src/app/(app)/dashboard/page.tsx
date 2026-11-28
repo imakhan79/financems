@@ -250,10 +250,12 @@ function StatCard({
   trend?: "up" | "down"
 }) {
   const body = (
-    <Card className="h-full transition-colors hover:bg-accent/40">
+    <Card className={`h-full transition-[box-shadow,transform] duration-200 ${href ? "hover:-translate-y-0.5 hover:shadow-md" : ""}`}>
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardDescription className="font-medium text-foreground/80">{title}</CardDescription>
-        <Icon className="size-4 text-muted-foreground" />
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="size-[18px]" />
+        </span>
       </CardHeader>
       <CardContent>
         <div className={`text-2xl font-semibold tabular-nums tracking-tight ${value < 0 ? "text-destructive" : ""}`}>

@@ -299,7 +299,22 @@ export function VoucherForm({
           {state.error}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {mode === "journal" ? (
+            <>
+              Debits <span className="font-medium text-foreground tabular-nums">{formatMoney(dr / 100, { currency: false })}</span> · Credits{" "}
+              <span className="font-medium text-foreground tabular-nums">{formatMoney(cr / 100, { currency: false })}</span>
+              {" · "}
+              <span className={balanced ? "text-positive" : "text-destructive"}>{balanced ? "Balanced" : "Not balanced"}</span>
+            </>
+          ) : (
+            <>
+              {mode === "payment" ? "Total paid" : "Total received"}{" "}
+              <span className="font-semibold text-foreground tabular-nums">{formatMoney(Math.max(net, 0) / 100)}</span>
+            </>
+          )}
+        </p>
         <Button type="submit" size="lg" disabled={pending || !balanced || (mode !== "journal" && (net <= 0 || !cashBankId)) || allocTotal > arCredit}>
           {pending ? "Posting…" : `Post ${voucherType}`}
         </Button>
