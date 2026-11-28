@@ -66,7 +66,10 @@ export async function signInDemo(): Promise<ActionState> {
   let { error } = await supabase.auth.signInWithPassword(creds)
   if (error && /invalid login credentials/i.test(error.message)) {
     const up = await supabase.auth.signUp({ ...creds, options: { data: { full_name: "Demo User" } } })
-    if (up.error) return { error: `Could not create the demo account: ${up.error.message}` }
+    if (up.error)
+      return {
+        error: `Demo account not set up yet (${up.error.message}). In Supabase → Authentication → Users → Add user, create ${DEMO_EMAIL} with password ${DEMO_PASSWORD} and tick "Auto Confirm User".`,
+      }
     if (!up.data.session) {
       return { error: "Demo account created, but Supabase requires email confirmation. Turn off “Confirm email” in Supabase Auth settings, or confirm the demo user in the dashboard." }
     }
