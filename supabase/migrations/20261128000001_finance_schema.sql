@@ -1092,6 +1092,12 @@ begin
   end loop;
 end $$;
 
+-- Table privileges for signed-in users. Granted explicitly because newer Supabase
+-- projects no longer grant them by default; RLS still decides which rows are visible.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Writes that must go through functions: revoke at the privilege level too.
 revoke all on all tables in schema public from anon;
 revoke insert, update, delete on public.vouchers, public.voucher_lines, public.voucher_sequences,
