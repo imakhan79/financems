@@ -887,7 +887,8 @@ end $$;
 -- Reporting views (security_invoker: caller's RLS applies). Voided vouchers excluded.
 -- ---------------------------------------------------------------------------
 create view public.posted_lines with (security_invoker = true) as
-  select l.*, v.voucher_type, v.voucher_no, v.voucher_date, v.entity_id as voucher_entity_id, v.narration as voucher_narration
+  select l.*, v.voucher_type, v.voucher_no, v.voucher_date, v.entity_id as voucher_entity_id, v.narration as voucher_narration,
+         v.created_at as voucher_created_at
   from public.voucher_lines l join public.vouchers v on v.id = l.voucher_id
   where v.status = 'posted';
 
@@ -973,7 +974,8 @@ language sql stable set search_path = '' as $$
                 and (p_entity_id is null or entity_id = p_entity_id)),
   mv as (select p.voucher_id, p.voucher_no, p.voucher_type, p.voucher_date,
                 coalesce(p.narration, p.voucher_narration) as narration, e.name as party, p.debit, p.credit,
-                row_number() over (order by p.voucher_date, p.voucher_no, p.line_no) as rn
+                row_number() over (order by p.voucher_date, (p.voucher_type <> 'OB'), p.voucher_created_at,
+                                            p.voucher_no, p.line_no) as rn
          from public.posted_lines p
          left join public.entities e on e.id = coalesce(p.entity_id, p.voucher_entity_id)
          where p.account_id = p_account_id and p.voucher_date between p_from and p_to

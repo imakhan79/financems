@@ -4,13 +4,13 @@ import { Field, FieldRow } from "@/components/app/form-fields"
 import { todayISO } from "@/lib/format"
 import type { Entity } from "@/lib/types"
 
-export function PartyFields({ type, party }: { type: "vendor" | "customer"; party?: Entity }) {
+export function PartyFields({ type, party, suggestedCode }: { type: "vendor" | "customer"; party?: Entity; suggestedCode?: string }) {
   const isVendor = type === "vendor"
   return (
     <>
       <FieldRow>
-        <Field label="Code" htmlFor="code" hint={party ? "Codes can't be changed." : isVendor ? "e.g. V-0001" : "e.g. C-0001"}>
-          <Input id="code" name="code" defaultValue={party?.code} required disabled={Boolean(party)} className="uppercase" />
+        <Field label="Code" htmlFor="code" hint={party ? "Codes can't be changed." : "Suggested next code; change it if you use your own scheme."}>
+          <Input id="code" name="code" defaultValue={party?.code ?? suggestedCode} required disabled={Boolean(party)} className="uppercase" />
         </Field>
         <Field label="Credit terms (days)" htmlFor="payment_terms_days">
           <Input id="payment_terms_days" name="payment_terms_days" type="number" min={0} max={365} defaultValue={party?.payment_terms_days ?? 30} required />

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, NativeSelect } from "@/components/app/form-fields"
-import { formatMoney, todayISO } from "@/lib/format"
+import { formatDate, formatMoney, todayISO } from "@/lib/format"
 import { INSTRUMENTS, type VoucherType } from "@/lib/types"
 import type { AccountOption, CashBankOption, PartyOption } from "@/lib/lookups"
 import { cn } from "@/lib/utils"
@@ -42,6 +42,7 @@ export function VoucherForm({
   cashBank,
   openInvoices = [],
   defaultPartyId,
+  defaultInvoiceId,
 }: {
   mode: Mode
   accounts: AccountOption[]
@@ -49,6 +50,8 @@ export function VoucherForm({
   cashBank: CashBankOption[]
   openInvoices?: OpenInvoice[]
   defaultPartyId?: string
+  /** Receipt against one invoice: pre-fills the amount and applies it to that invoice. */
+  defaultInvoiceId?: string
 }) {
   const [state, action, pending] = useActionState(postVoucher, {})
   const [channel, setChannel] = useState<"bank" | "cash">(cashBank.some((c) => c.kind === "bank") ? "bank" : "cash")
@@ -66,11 +69,15 @@ export function VoucherForm({
   const initialLines = (): Line[] => {
     const p = parties.find((x) => x.id === defaultPartyId)
     if (mode === "payment" && p?.entity_type === "vendor" && ap) return [blank({ account_id: ap.id })]
-    if (mode === "receipt" && p?.entity_type === "customer" && ar) return [blank({ account_id: ar.id })]
+    const inv = openInvoices.find((i) => i.id === defaultInvoiceId && i.customer_id === p?.id)
+    if (mode === "receipt" && p?.entity_type === "customer" && ar) return [blank({ account_id: ar.id, credit: inv ? String(Number(inv.balance_due)) : "" })]
     return mode === "journal" ? [blank(), blank()] : [blank()]
   }
   const [lines, setLines] = useState<Line[]>(initialLines)
-  const [alloc, setAlloc] = useState<Record<string, string>>({})
+  const [alloc, setAlloc] = useState<Record<string, string>>(() => {
+    const inv = openInvoices.find((i) => i.id === defaultInvoiceId && i.customer_id === defaultPartyId)
+    return inv ? { [inv.id]: String(Number(inv.balance_due)) } : {}
+  })
 
   const onParty = (id: string) => {
     setPartyId(id)
@@ -280,7 +287,7 @@ export function VoucherForm({
             {customerInvoices.map((i) => (
               <div key={i.id} className="grid grid-cols-[1fr_auto_9rem] items-center gap-3">
                 <span>
-                  <span className="font-mono text-xs">{i.invoice_no}</span> <span className="text-muted-foreground">due {i.due_date}</span>
+                  <span className="font-mono text-xs">{i.invoice_no}</span> <span className="text-muted-foreground">due {formatDate(i.due_date)}</span>
                 </span>
                 <span className="tabular-nums text-muted-foreground">{formatMoney(i.balance_due, { currency: false })} open</span>
                 <Input type="number" min="0" step="0.01" max={i.balance_due} className="text-right" aria-label={`Apply to ${i.invoice_no}`}

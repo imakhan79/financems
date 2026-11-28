@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useState, type ReactElement, type ReactNode } from "react"
+import { startTransition, useActionState, useEffect, useState, type ReactElement, type ReactNode } from "react"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -23,6 +23,8 @@ interface FormDialogProps {
   description?: string
   action: Action
   submitLabel?: string
+  /** "destructive" for irreversible actions such as voiding. */
+  submitVariant?: "default" | "destructive"
   successMessage?: string
   wide?: boolean
   children: ReactNode
@@ -56,6 +58,7 @@ export function FormDialog(props: FormDialogProps) {
 function DialogForm({
   action,
   submitLabel = "Save",
+  submitVariant = "default",
   successMessage = "Saved",
   children,
   onDone,
@@ -69,7 +72,16 @@ function DialogForm({
   }, [state, successMessage, onDone])
 
   return (
-    <form action={formAction} className="grid gap-4">
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        // Submit manually: a plain form action resets every field when it finishes,
+        // which wiped what the user typed whenever the server returned an error.
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        startTransition(() => formAction(data))
+      }}
+    >
       {children}
       {state.error && (
         <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -77,7 +89,7 @@ function DialogForm({
         </p>
       )}
       <DialogFooter>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" variant={submitVariant} disabled={pending}>
           {pending ? "Saving…" : submitLabel}
         </Button>
       </DialogFooter>
@@ -98,17 +110,15 @@ export function ActionButton({
 } & Omit<React.ComponentProps<typeof Button>, "action" | "onClick">) {
   const [pending, setPending] = useState(false)
   const [armed, setArmed] = useState(false)
-  useEffect(() => {
-    if (!armed) return
-    const t = setTimeout(() => setArmed(false), 3000)
-    return () => clearTimeout(t)
-  }, [armed])
 
   return (
     <Button
       {...buttonProps}
       {...(armed ? { variant: "destructive" as const, size: "sm" as const } : {})}
       disabled={pending || buttonProps.disabled}
+      // Disarm when the pointer or focus leaves, never on a timer that could move the row under the cursor.
+      onBlur={() => setArmed(false)}
+      onMouseLeave={() => setArmed(false)}
       onClick={async () => {
         // Two-step confirm without a blocking browser dialog.
         if (confirmText && !armed) {

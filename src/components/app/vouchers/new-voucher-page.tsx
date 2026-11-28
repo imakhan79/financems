@@ -11,7 +11,7 @@ const META = {
   journal: { title: "New journal voucher", list: "/transactions/journal-vouchers", crumb: "Journal Vouchers" },
 } as const
 
-export async function NewVoucherPage({ mode, partyId }: { mode: keyof typeof META; partyId?: string }) {
+export async function NewVoucherPage({ mode, partyId, invoiceId }: { mode: keyof typeof META; partyId?: string; invoiceId?: string }) {
   const profile = await requireProfile()
   if (!canWrite(profile.role)) redirect(META[mode].list)
   const lookups = await loadPostingLookups()
@@ -38,7 +38,7 @@ export async function NewVoucherPage({ mode, partyId }: { mode: keyof typeof MET
         }
         breadcrumbs={[{ label: "Accounts Transaction File" }, { label: m.crumb, href: m.list }, { label: "New" }]}
       />
-      <VoucherForm mode={mode} {...lookups} openInvoices={openInvoices} defaultPartyId={lookups.parties.some((p) => p.id === partyId) ? partyId : undefined} />
+      <VoucherForm mode={mode} {...lookups} openInvoices={openInvoices} defaultPartyId={lookups.parties.some((p) => p.id === partyId) ? partyId : undefined} defaultInvoiceId={invoiceId} />
     </>
   )
 }

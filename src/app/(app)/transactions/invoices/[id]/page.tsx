@@ -108,7 +108,7 @@ export default async function InvoicePage({ params }: PageProps<"/transactions/i
                 </Link>
               )}
               {writable && inv.status === "issued" && Number(inv.balance_due) > 0 && (
-                <Link href={`/transactions/receipt-vouchers/new?party=${inv.customer_id}`} className={buttonVariants()}>
+                <Link href={`/transactions/receipt-vouchers/new?party=${inv.customer_id}&invoice=${inv.id}`} className={buttonVariants()}>
                   <ArrowDownToLine /> Record receipt
                 </Link>
               )}

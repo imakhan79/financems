@@ -66,6 +66,7 @@ export default async function VoucherPage({ params, searchParams }: PageProps<"/
                   description="The voucher stays on record but is excluded from every balance and report. This can't be undone."
                   action={voidVoucher.bind(null, v.id)}
                   submitLabel="Void voucher"
+                  submitVariant="destructive"
                   successMessage="Voucher voided"
                   trigger={
                     <Button variant="destructive">

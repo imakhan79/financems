@@ -76,6 +76,7 @@ export default async function DashboardPage() {
     .filter((e) => e.amount > 0)
     .slice(0, 8)
 
+  const activeBanks = banks.filter((b) => b.is_active).length
   return (
     <>
       <PageHeader title="Dashboard" description={`Financial position of ABC Enterprise · amounts in ${CURRENCY}`} />
@@ -90,7 +91,7 @@ export default async function DashboardPage() {
           title="Cash on hand"
           value={cashOnHand}
           icon={Banknote}
-          footer={`${banks.filter((b) => b.is_active).length} bank accounts · ${formatMoney(pettyCash, { currency: false })} in cash`}
+          footer={`${activeBanks} bank account${activeBanks === 1 ? "" : "s"} · ${formatMoney(pettyCash, { currency: false })} in cash`}
           href="/heads-of-accounts/banks"
         />
         <StatCard title="Accounts payable" value={payables} icon={HandCoins} footer="Owed by ABC Enterprise to vendors" href="/heads-of-accounts/vendors" />

@@ -33,6 +33,13 @@ export async function PartyList({ type }: { type: "vendor" | "customer" }) {
   const total = rows.reduce((s, r) => s + toNumber(r.balance), 0)
   const label = isVendor ? "Vendors (AP)" : "Customers (AR)"
   const path = `/heads-of-accounts/${isVendor ? "vendors" : "customers"}`
+  // Suggest the next sequential code (V-0001, C-0001, …) so users don't have to invent one.
+  const prefix = isVendor ? "V-" : "C-"
+  const lastNo = Math.max(
+    0,
+    ...rows.map((r) => (r.code.startsWith(prefix) && /^\d+$/.test(r.code.slice(prefix.length)) ? Number(r.code.slice(prefix.length)) : 0)),
+  )
+  const nextCode = `${prefix}${String(lastNo + 1).padStart(4, "0")}`
 
   const add = writable && (
     <FormDialog
@@ -46,7 +53,7 @@ export async function PartyList({ type }: { type: "vendor" | "customer" }) {
         </Button>
       }
     >
-      <PartyFields type={type} />
+      <PartyFields type={type} suggestedCode={nextCode} />
     </FormDialog>
   )
 
