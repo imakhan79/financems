@@ -20,17 +20,22 @@ export const requireProfile = cache(async (): Promise<SessionProfile> => {
   const fetchProfile = () =>
     supabase.from("profiles").select("id, email, full_name, role").eq("id", uid).maybeSingle()
   let { data, error } = await fetchProfile()
+  let reason = error ? `profile query: ${error.message}` : ""
   if (!data && !error) {
     // Users created before the signup trigger existed have no profile yet: create it.
     const rpc = await supabase.rpc("ensure_my_profile")
-    if (!rpc.error) ({ data, error } = await fetchProfile())
+    if (rpc.error) reason = `ensure_my_profile: ${rpc.error.message}`
+    else {
+      ;({ data, error } = await fetchProfile())
+      reason = error ? `profile query: ${error.message}` : "ensure_my_profile ran but no profile row is visible"
+    }
   }
-  if (error) console.error("[auth] profile lookup failed:", error.message)
   if (!data) {
     // getClaims only checks the token signature; ask the auth server whether the user still exists.
     const { data: live, error: userError } = await supabase.auth.getUser()
     if (!live.user || userError) redirect("/auth/signout")
-    redirect("/login?error=no_profile")
+    console.error(`[auth] no profile for user ${uid}: ${reason}`)
+    redirect(`/login?error=no_profile&detail=${encodeURIComponent(`${reason} (user ${uid})`)}`)
   }
   return data as SessionProfile
 })

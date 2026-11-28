@@ -12,6 +12,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams
   const next = typeof sp.next === "string" ? sp.next : "/dashboard"
   const error = typeof sp.error === "string" ? sp.error : undefined
+  const detail = typeof sp.detail === "string" ? sp.detail.slice(0, 300) : undefined
+  const message = error && Object.hasOwn(ERROR_MESSAGES, error) ? ERROR_MESSAGES[error] : error
   return (
     <main className="grid min-h-svh lg:grid-cols-2">
       <section className="hidden flex-col justify-between bg-sidebar p-10 text-sidebar-foreground lg:flex">
@@ -31,7 +33,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <p className="text-xs text-sidebar-foreground/50">© {new Date().getFullYear()} ABC Enterprise</p>
       </section>
       <section className="flex items-center justify-center p-6">
-        <LoginForm next={next} initialError={error && Object.hasOwn(ERROR_MESSAGES, error) ? ERROR_MESSAGES[error] : error} />
+        <LoginForm next={next} initialError={message && detail ? `${message} Details: ${detail}` : message} />
       </section>
     </main>
   )
