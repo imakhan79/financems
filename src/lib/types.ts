@@ -1,6 +1,19 @@
 export type AppRole = "admin" | "accountant" | "viewer"
 export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense"
-export type AccountSubtype = "cash" | "bank" | "accounts_receivable" | "accounts_payable" | "opening_balance_equity"
+export type AccountSubtype =
+  | "cash"
+  | "bank"
+  | "accounts_receivable"
+  | "accounts_payable"
+  | "opening_balance_equity"
+  | "retained_earnings"
+  | "sales_tax_payable"
+  | "sales_discount"
+export type EntityType = "bank" | "vendor" | "customer"
+export type VoucherType = "BPV" | "CPV" | "BRV" | "CRV" | "JV" | "SI" | "OB"
+export type ExpenseCategory = "cost_of_sales" | "administrative" | "selling_distribution" | "financial" | "other"
+export type InstrumentType = "cheque" | "online_transfer" | "pay_order" | "cash" | "other"
+export type PaymentStatus = "draft" | "void" | "paid" | "overdue" | "partially_paid" | "pending"
 
 export const ACCOUNT_TYPES: { value: AccountType; label: string; normal: "debit" | "credit" }[] = [
   { value: "asset", label: "Asset", normal: "debit" },
@@ -10,26 +23,36 @@ export const ACCOUNT_TYPES: { value: AccountType; label: string; normal: "debit"
   { value: "expense", label: "Expense", normal: "debit" },
 ]
 
-/** Subtypes a user may assign directly; bank & opening-balance equity are system-managed. */
+/** Subtypes a user may assign directly; the rest are system-managed. */
 export const USER_SUBTYPES: { value: AccountSubtype; label: string; type: AccountType }[] = [
   { value: "cash", label: "Cash", type: "asset" },
-  { value: "accounts_receivable", label: "Accounts Receivable", type: "asset" },
-  { value: "accounts_payable", label: "Accounts Payable", type: "liability" },
 ]
 
-export interface AccountBalance {
-  id: string
-  code: string
-  name: string
-  type: AccountType
-  subtype: AccountSubtype | null
-  parent_id: string | null
-  is_active: boolean
-  is_system: boolean
-  total_debit: string
-  total_credit: string
-  balance: string
+export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
+  { value: "cost_of_sales", label: "Cost of sales" },
+  { value: "administrative", label: "Administrative" },
+  { value: "selling_distribution", label: "Selling & distribution" },
+  { value: "financial", label: "Financial charges" },
+  { value: "other", label: "Other" },
+]
+
+export const VOUCHER_LABELS: Record<VoucherType, string> = {
+  BPV: "Bank Payment",
+  CPV: "Cash Payment",
+  BRV: "Bank Receipt",
+  CRV: "Cash Receipt",
+  JV: "Journal",
+  SI: "Sales Invoice",
+  OB: "Opening Balance",
 }
+
+export const INSTRUMENTS: { value: InstrumentType; label: string }[] = [
+  { value: "cheque", label: "Cheque" },
+  { value: "online_transfer", label: "Online transfer" },
+  { value: "pay_order", label: "Pay order" },
+  { value: "cash", label: "Cash" },
+  { value: "other", label: "Other" },
+]
 
 export interface Account {
   id: string
@@ -38,14 +61,26 @@ export interface Account {
   type: AccountType
   subtype: AccountSubtype | null
   parent_id: string | null
+  is_group: boolean
   description: string | null
   is_active: boolean
   is_system: boolean
 }
 
-export interface BankAccountBalance {
+export interface AccountBalance extends Omit<Account, "description"> {
+  total_debit: string
+  total_credit: string
+  balance: string
+}
+
+export interface BankAccount {
   id: string
-  account_id: string
+  code: string
+  control_account_id: string
+  gl_code: string
+  opening_balance: string
+  opening_date: string
+  is_active: boolean
   bank_name: string
   account_title: string
   account_number: string
@@ -53,72 +88,85 @@ export interface BankAccountBalance {
   branch: string | null
   swift_code: string | null
   currency: string
-  opening_balance: string
-  opening_date: string
-  is_active: boolean
-  gl_code: string
-  current_balance: string
+  balance: string
 }
 
-export interface Vendor {
+export interface Entity {
   id: string
+  entity_type: EntityType
   code: string
   name: string
   contact_person: string | null
   email: string | null
   phone: string | null
   address: string | null
-  tax_id: string | null
+  ntn: string | null
+  strn: string | null
   payment_terms_days: number
-  default_expense_account_id: string | null
+  credit_limit: string | null
+  control_account_id: string
   opening_balance: string
   opening_date: string
   is_active: boolean
   notes: string | null
 }
 
-export interface VendorBalance {
+export interface EntityBalance {
   id: string
+  entity_type: EntityType
   code: string
   name: string
   email: string | null
   phone: string | null
   payment_terms_days: number
+  credit_limit: string | null
   is_active: boolean
   balance: string
 }
 
-export type BillStatus = "open" | "partial" | "paid" | "overdue" | "void"
-
-export interface VendorBillStatus {
+export interface InvoiceRow {
   id: string
-  vendor_id: string
-  vendor_name: string
-  bill_no: string
-  bill_date: string
+  invoice_no: string | null
+  customer_id: string
+  customer_name: string
+  customer_code: string
+  invoice_date: string
   due_date: string
-  amount: string
-  amount_paid: string
-  amount_due: string
-  memo: string | null
-  status: BillStatus
-  journal_entry_id: string
+  status: "draft" | "issued" | "void"
+  subtotal: string
+  discount_total: string
+  tax_total: string
+  total: string
+  amount_received: string
+  balance_due: string
+  payment_status: PaymentStatus
+  notes: string | null
+  terms: string | null
+  voucher_id: string | null
 }
 
-export interface VendorPayment {
+export interface VoucherRow {
   id: string
-  vendor_id: string
-  bill_id: string | null
-  bank_account_id: string
-  payment_date: string
-  amount: string
-  reference: string | null
-  memo: string | null
-  journal_entry_id: string
+  voucher_type: VoucherType
+  voucher_no: string
+  voucher_date: string
+  entity_id: string | null
+  party_name: string | null
+  cash_bank_account_id: string | null
+  cash_bank_account_name: string | null
+  instrument_type: InstrumentType | null
+  instrument_no: string | null
+  instrument_date: string | null
+  narration: string | null
+  total_amount: string
+  status: "posted" | "void"
+  void_reason: string | null
+  created_at: string
 }
 
 export interface ActionState {
   ok?: boolean
   error?: string
   message?: string
+  id?: string
 }

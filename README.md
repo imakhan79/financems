@@ -3,38 +3,35 @@
 Double-entry finance system built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4,
 shadcn/ui, Zustand, Recharts and Supabase (PostgreSQL + Row-Level Security).
 
-## Modules
+## Modules (sidebar)
 
-| Sidebar | Route | What it does |
-| --- | --- | --- |
-| **Dashboard** | `/dashboard` | Cash on hand, AP, AR, 12-month net income, revenue vs expense trend, top expenses, payables aging, bank balances, bills due |
-| **Heads of Accounts › Chart of Accounts** | `/heads-of-accounts/chart-of-accounts` | CRUD for ledger accounts grouped by Asset / Liability / Equity / Revenue / Expense, with hierarchy and live balances |
-| **Heads of Accounts › Bank Details** | `/heads-of-accounts/banks` | Company bank accounts; each gets its own GL account (1101–1199) and a posted opening balance |
-| **Heads of Accounts › Vendors (AP)** | `/heads-of-accounts/vendors` | Supplier directory, opening payables, bills, payments, open balance and overdue tracking |
+1. **Dashboard** (`/dashboard`): cash on hand, AP, AR, 12-month net income, revenue vs expense trend (Recharts), top expenses, receivables aging, bank balances, invoices due.
+2. **Heads of Accounts**: Chart of Accounts (grouped CRUD with group/postable accounts), Bank Details, Vendors (AP), Customers (AR), Expense Heads (categories, budgets, spend).
+3. **Accounts Transaction File**: Payment Vouchers (BPV/CPV toggle), Receipt Vouchers (BRV/CRV toggle, applied to invoices), Journal Vouchers (multi-line; Σ Dr = Σ Cr enforced before submit and in the DB), Invoices (lines with qty, rate, discount %, tax %; draft → issue → print).
+4. **Reports (read-only)**: Ledger (any head, date-filtered, optional party, running balance), Trial Balance, Profit & Loss, Balance Sheet, Invoice-Wise Report (Paid / Pending / Part-paid / Overdue).
 
 ## Accounting model
 
-All money movement is a **journal entry** with at least two **journal lines**. The database, not the UI,
-enforces the rules:
+Every transaction is a **voucher** (`vouchers`) with **voucher_lines** (debit/credit splits). The database enforces:
 
-- Each line is a strictly positive debit **or** credit, never both (`CHECK` constraint).
-- Each entry balances, Σ debit = Σ credit. A `DEFERRABLE INITIALLY DEFERRED` constraint trigger checks this at commit.
-- Posted lines are immutable and entries can't be deleted. A mistake is corrected by **voiding**, which
-  posts an exact reversing entry and keeps the audit trail.
-- Clients can't write journal tables at all. Postings go through `SECURITY DEFINER` functions that
-  check the caller's role:
+- each line is a positive debit **or** credit, never both;
+- each voucher has ≥ 2 lines and Σ debit = Σ credit (deferred constraint trigger, checked at commit);
+- AR/AP lines carry a customer/vendor (`entity_id`), giving per-party sub-ledgers;
+- posted vouchers are immutable and never deleted. **Void** keeps them for audit and excludes them from every balance and report;
+- nothing can post on or before `company_settings.lock_date`;
+- clients can't write vouchers directly. Everything goes through `SECURITY DEFINER` functions that check the role:
 
-| Function | Debit | Credit |
-| --- | --- | --- |
-| `create_bank_account` (opening balance) | Bank GL | 3900 Opening Balance Equity |
-| `create_vendor` (opening payable) | 3900 Opening Balance Equity | 2000 Accounts Payable (tagged with vendor) |
-| `record_vendor_bill` | Expense / asset account | 2000 Accounts Payable (tagged with vendor) |
-| `record_vendor_payment` | 2000 Accounts Payable (tagged with vendor) | Bank GL |
-| `post_journal_entry` | any balanced set of lines (source `manual`) | |
-| `void_journal_entry` | reverse of the original | |
+| Function | Posting |
+| --- | --- |
+| `post_voucher('BPV'/'CPV', …)` | Dr lines you enter · Cr bank/cash (net, auto-added) |
+| `post_voucher('BRV'/'CRV', …)` | Dr bank/cash (net, auto-added) · Cr lines you enter; optional invoice allocations |
+| `post_voucher('JV', …)` | any balanced set of lines |
+| `issue_invoice` (SI) | Dr Trade Receivables (total) · Cr Revenue (gross) · Dr Sales Discounts · Cr Sales Tax Payable |
+| `create_bank_account` / `create_party` (OB) | opening balances against 3900 Opening Balance Equity |
+| `void_voucher` | marks void (reason required; SI blocked while receipts are applied) |
 
-Balances come from security-invoker views (`account_balances`, `vendor_balances`, `vendor_bill_status`,
-`bank_account_balances`, `monthly_pnl`, `expense_by_account`), so RLS applies to every report.
+Numbers are gapless per type and fiscal year, e.g. `BPV-2026-27-00001`. The fiscal year starts in July by default (`company_settings.fiscal_year_start_month`).
+Reports are SQL functions (`report_ledger`, `report_trial_balance`, `report_profit_and_loss`, `report_balance_sheet`) and security-invoker views, so RLS applies to all of them. Master-data changes are written to `audit_log`.
 
 ### Roles
 
@@ -67,10 +64,10 @@ src/
   app/
     (app)/                      authenticated shell: sidebar + topbar
       dashboard/                metrics + Recharts
-      heads-of-accounts/
-        chart-of-accounts/      accounts CRUD (server actions)
-        banks/                  bank accounts
-        vendors/ [id]/          vendors, bills, payments
+      heads-of-accounts/        chart-of-accounts, banks, vendors/[id], customers/[id], expense-heads
+      transactions/             payment-vouchers, receipt-vouchers, journal-vouchers (+ /new),
+                                invoices (+ /new, /[id]), vouchers/[id] (view, print, void)
+      reports/                  ledger, trial-balance, profit-and-loss, balance-sheet, invoices
     login/  auth/callback/      Supabase email/password auth
   components/app/               sidebar, dialogs, form fields, page header
   components/ui/                shadcn/ui (base-ui)

@@ -3,9 +3,9 @@
 import { Input } from "@/components/ui/input"
 import { Field, FieldRow } from "@/components/app/form-fields"
 import { todayISO } from "@/lib/format"
-import type { BankAccountBalance } from "@/lib/types"
+import type { BankAccount } from "@/lib/types"
 
-export function BankFields({ bank }: { bank?: BankAccountBalance }) {
+export function BankFields({ bank }: { bank?: BankAccount }) {
   return (
     <>
       <FieldRow>

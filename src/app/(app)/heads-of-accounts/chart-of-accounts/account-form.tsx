@@ -8,9 +8,9 @@ import { ACCOUNT_TYPES, USER_SUBTYPES, type Account, type AccountType } from "@/
 
 export function AccountFields({ account, parents }: { account?: Account; parents: Account[] }) {
   const [type, setType] = useState<AccountType>(account?.type ?? "asset")
-  const systemSubtype = account?.subtype === "bank" || account?.subtype === "opening_balance_equity"
+  const systemSubtype = Boolean(account?.subtype && account.subtype !== "cash")
   const locked = Boolean(account?.is_system) || systemSubtype
-  const parentOptions = parents.filter((p) => p.type === type && p.id !== account?.id)
+  const parentOptions = parents.filter((p) => p.type === type && p.is_group && p.id !== account?.id)
   const subtypes = USER_SUBTYPES.filter((s) => s.type === type)
 
   return (
@@ -42,7 +42,7 @@ export function AccountFields({ account, parents }: { account?: Account; parents
         <Input id="name" name="name" defaultValue={account?.name} required maxLength={120} />
       </Field>
       <FieldRow>
-        <Field label="Parent account" htmlFor="parent_id" hint="Optional. Must be the same type.">
+        <Field label="Parent account" htmlFor="parent_id" hint="Optional. A group account of the same type.">
           <NativeSelect id="parent_id" name="parent_id" defaultValue={account?.parent_id ?? ""} key={type}>
             <option value="">None (top level)</option>
             {parentOptions.map((p) => (
@@ -52,7 +52,7 @@ export function AccountFields({ account, parents }: { account?: Account; parents
             ))}
           </NativeSelect>
         </Field>
-        <Field label="Control subtype" htmlFor="subtype" hint="Drives dashboard cash, AR and AP figures.">
+        <Field label="Control subtype" htmlFor="subtype" hint="Mark extra cash accounts so they count as cash on hand.">
           {locked ? (
             <Input id="subtype" value={account?.subtype?.replaceAll("_", " ") ?? "None"} disabled className="capitalize" />
           ) : (
@@ -73,6 +73,11 @@ export function AccountFields({ account, parents }: { account?: Account; parents
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="is_active" defaultChecked={account?.is_active ?? true} className="size-4 accent-primary" />
         Active (inactive accounts can&apos;t receive new postings)
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="is_group" defaultChecked={account?.is_group ?? false} disabled={Boolean(account?.is_system)}
+          className="size-4 accent-primary" />
+        Group account (a heading for sub-accounts; can&apos;t receive postings)
       </label>
       {locked && (
         <p className="text-xs text-muted-foreground">

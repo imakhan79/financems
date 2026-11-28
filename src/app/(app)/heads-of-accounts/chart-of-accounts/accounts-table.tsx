@@ -143,12 +143,13 @@ export function AccountsTable({
                   <TableCell className="pl-4 font-mono text-xs">{a.code}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-2" style={{ paddingLeft: depth(a) * 16 }}>
-                      <span className="font-medium">{a.name}</span>
+                      <span className={a.is_group ? "font-semibold" : "font-medium"}>{a.name}</span>
                       {a.subtype && (
                         <Badge variant="secondary" className="capitalize">
                           {a.subtype.replaceAll("_", " ")}
                         </Badge>
                       )}
+                      {a.is_group && <Badge variant="outline">Group</Badge>}
                       {a.is_system && <Badge variant="outline">System</Badge>}
                       {!a.is_active && <Badge variant="outline">Inactive</Badge>}
                     </div>
@@ -156,7 +157,7 @@ export function AccountsTable({
                   </TableCell>
                   <TableCell className="hidden capitalize md:table-cell">{a.type}</TableCell>
                   <TableCell className="text-right">
-                    <Money value={a.balance} />
+                    {a.is_group ? <span className="text-muted-foreground">—</span> : <Money value={a.balance} />}
                   </TableCell>
                   {writable && (
                     <TableCell className="pr-4">

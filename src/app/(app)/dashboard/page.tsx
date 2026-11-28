@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/app/page-header"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { CURRENCY, formatDate, formatMoney, toNumber } from "@/lib/format"
-import type { AccountBalance, BankAccountBalance, VendorBillStatus } from "@/lib/types"
+import type { AccountBalance, BankAccount, InvoiceRow } from "@/lib/types"
 import { ExpenseBreakdownChart, RevenueExpenseChart, type MonthPoint } from "./charts"
 
 export const metadata: Metadata = { title: "Dashboard" }
@@ -21,18 +21,19 @@ function last12Months(): string[] {
 
 export default async function DashboardPage() {
   const supabase = await createClient()
+  const yearAgo = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 11, 1)).toISOString().slice(0, 10)
   const [balancesRes, banksRes, billsRes, pnlRes, expRes] = await Promise.all([
     supabase.from("account_balances").select("*"),
-    supabase.from("bank_account_balances").select("id, bank_name, account_number, currency, current_balance, is_active"),
-    supabase.from("vendor_bill_status").select("*").neq("status", "void").order("due_date"),
+    supabase.from("bank_accounts_view").select("id, bank_name, account_number, currency, balance, is_active"),
+    supabase.from("invoice_register").select("*").in("payment_status", ["pending", "partially_paid", "overdue"]).order("due_date"),
     supabase.from("monthly_pnl").select("*"),
-    supabase.from("expense_by_account").select("*").order("amount", { ascending: false }),
+    supabase.rpc("report_profit_and_loss", { p_from: yearAgo, p_to: new Date().toISOString().slice(0, 10) }),
   ])
   const error = [balancesRes, banksRes, billsRes, pnlRes, expRes].find((r) => r.error)?.error
 
   const balances = (balancesRes.data ?? []) as AccountBalance[]
-  const banks = (banksRes.data ?? []) as Pick<BankAccountBalance, "id" | "bank_name" | "account_number" | "currency" | "current_balance" | "is_active">[]
-  const bills = (billsRes.data ?? []) as VendorBillStatus[]
+  const banks = (banksRes.data ?? []) as Pick<BankAccount, "id" | "bank_name" | "account_number" | "currency" | "balance" | "is_active">[]
+  const bills = (billsRes.data ?? []) as InvoiceRow[]
 
   const sumWhere = (pred: (a: AccountBalance) => boolean) => balances.filter(pred).reduce((s, a) => s + toNumber(a.balance), 0)
   const cashOnHand = sumWhere((a) => a.subtype === "cash" || a.subtype === "bank")
@@ -51,7 +52,7 @@ export default async function DashboardPage() {
   const net12 = series.reduce((s, p) => s + p.revenue - p.expense, 0)
 
   const today = new Date().toISOString().slice(0, 10)
-  const openBills = bills.filter((b) => toNumber(b.amount_due) > 0)
+  const openBills = bills.filter((b) => toNumber(b.balance_due) > 0)
   const overdue = openBills.filter((b) => b.due_date < today)
   const aging = [
     { label: "Current", min: -Infinity, max: 0 },
@@ -64,11 +65,13 @@ export default async function DashboardPage() {
       const days = Math.floor((Date.parse(today) - Date.parse(bill.due_date)) / 86400000)
       return days >= b.min && days <= b.max
     })
-    return { ...b, count: items.length, amount: items.reduce((s, x) => s + toNumber(x.amount_due), 0) }
+    return { ...b, count: items.length, amount: items.reduce((s, x) => s + toNumber(x.balance_due), 0) }
   })
   const agingMax = Math.max(1, ...aging.map((a) => a.amount))
 
-  const expenseBreakdown = ((expRes.data ?? []) as { code: string; name: string; amount: string }[])
+  const expenseBreakdown = ((expRes.data ?? []) as { section: string; code: string; name: string; amount: string }[])
+    .filter((e) => e.section !== "revenue")
+    .sort((a, b) => toNumber(b.amount) - toNumber(a.amount))
     .map((e) => ({ name: e.name, code: e.code, amount: toNumber(e.amount) }))
     .filter((e) => e.amount > 0)
     .slice(0, 8)
@@ -90,19 +93,19 @@ export default async function DashboardPage() {
           footer={`${banks.filter((b) => b.is_active).length} bank accounts · ${formatMoney(pettyCash, { currency: false })} in cash`}
           href="/heads-of-accounts/banks"
         />
+        <StatCard title="Accounts payable" value={payables} icon={HandCoins} footer="Owed by ABC Enterprise to vendors" href="/heads-of-accounts/vendors" />
         <StatCard
-          title="Accounts payable"
-          value={payables}
-          icon={HandCoins}
+          title="Accounts receivable"
+          value={receivables}
+          icon={Receipt}
           footer={
             overdue.length > 0
-              ? `${overdue.length} overdue bill${overdue.length === 1 ? "" : "s"} · ${formatMoney(overdue.reduce((s, b) => s + toNumber(b.amount_due), 0), { currency: false })}`
-              : `${openBills.length} open bill${openBills.length === 1 ? "" : "s"}, none overdue`
+              ? `${overdue.length} overdue invoice${overdue.length === 1 ? "" : "s"} · ${formatMoney(overdue.reduce((s, b) => s + toNumber(b.balance_due), 0), { currency: false })}`
+              : `${openBills.length} open invoice${openBills.length === 1 ? "" : "s"}, none overdue`
           }
           tone={overdue.length > 0 ? "warn" : undefined}
-          href="/heads-of-accounts/vendors"
+          href="/heads-of-accounts/customers"
         />
-        <StatCard title="Accounts receivable" value={receivables} icon={Receipt} footer="Owed to ABC Enterprise by customers" />
         <StatCard
           title="Net income · 12 months"
           value={net12}
@@ -144,8 +147,8 @@ export default async function DashboardPage() {
       <section className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Payables aging</CardTitle>
-            <CardDescription>Open vendor bills by days past due</CardDescription>
+            <CardTitle>Receivables aging</CardTitle>
+            <CardDescription>Open customer invoices by days past due</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             {aging.map((a) => (
@@ -181,7 +184,7 @@ export default async function DashboardPage() {
                       <span className="block truncate font-medium">{b.bank_name}</span>
                       <span className="text-xs text-muted-foreground">•••• {b.account_number.slice(-4)}</span>
                     </span>
-                    <span className="tabular-nums">{formatMoney(b.current_balance, { currency: b.currency })}</span>
+                    <span className="tabular-nums">{formatMoney(b.balance, { currency: b.currency })}</span>
                   </li>
                 ))}
               </ul>
@@ -198,7 +201,7 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Bills due next</CardTitle>
+            <CardTitle>Invoices due next</CardTitle>
             <CardDescription>Oldest unpaid first</CardDescription>
           </CardHeader>
           <CardContent>
@@ -206,14 +209,14 @@ export default async function DashboardPage() {
               <ul className="divide-y">
                 {openBills.slice(0, 6).map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <Link href={`/heads-of-accounts/vendors/${b.vendor_id}`} className="min-w-0 hover:underline">
-                      <span className="block truncate font-medium">{b.vendor_name}</span>
+                    <Link href={`/transactions/invoices/${b.id}`} className="min-w-0 hover:underline">
+                      <span className="block truncate font-medium">{b.customer_name}</span>
                       <span className="text-xs text-muted-foreground">
-                        {b.bill_no} · due {formatDate(b.due_date)}
+                        {b.invoice_no} · due {formatDate(b.due_date)}
                       </span>
                     </Link>
                     <span className="flex flex-col items-end gap-1">
-                      <span className="tabular-nums">{formatMoney(b.amount_due, { currency: false })}</span>
+                      <span className="tabular-nums">{formatMoney(b.balance_due, { currency: false })}</span>
                       {b.due_date < today && <Badge variant="destructive">Overdue</Badge>}
                     </span>
                   </li>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatDate, formatMoney, toNumber } from "@/lib/format"
-import type { BankAccountBalance } from "@/lib/types"
+import type { BankAccount } from "@/lib/types"
 import { BankFields } from "./bank-form"
 import { createBankAccount, updateBankAccount } from "./actions"
 
@@ -22,10 +22,10 @@ export default async function BanksPage() {
   const profile = await requireProfile()
   const writable = canWrite(profile.role)
   const supabase = await createClient()
-  const { data, error } = await supabase.from("bank_account_balances").select("*").order("bank_name")
-  const banks = (data ?? []) as BankAccountBalance[]
+  const { data, error } = await supabase.from("bank_accounts_view").select("*").order("bank_name")
+  const banks = (data ?? []) as BankAccount[]
   const totals = new Map<string, number>()
-  banks.filter((b) => b.is_active).forEach((b) => totals.set(b.currency, (totals.get(b.currency) ?? 0) + toNumber(b.current_balance)))
+  banks.filter((b) => b.is_active).forEach((b) => totals.set(b.currency, (totals.get(b.currency) ?? 0) + toNumber(b.balance)))
 
   const addButton = writable && (
     <FormDialog
@@ -102,8 +102,8 @@ export default async function BanksPage() {
                 <CardContent className="grid gap-4">
                   <div>
                     <div className="text-xs text-muted-foreground">Current balance</div>
-                    <div className={`text-2xl font-semibold tabular-nums ${toNumber(b.current_balance) < 0 ? "text-destructive" : ""}`}>
-                      {formatMoney(b.current_balance, { currency: b.currency })}
+                    <div className={`text-2xl font-semibold tabular-nums ${toNumber(b.balance) < 0 ? "text-destructive" : ""}`}>
+                      {formatMoney(b.balance, { currency: b.currency })}
                     </div>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

@@ -12,7 +12,7 @@ export default async function ChartOfAccountsPage({ searchParams }: PageProps<"/
   const profile = await requireProfile()
   const supabase = await createClient()
   const [accountsRes, balancesRes] = await Promise.all([
-    supabase.from("accounts").select("id, code, name, type, subtype, parent_id, description, is_active, is_system").order("code"),
+    supabase.from("chart_of_accounts").select("id, code, name, type, subtype, parent_id, is_group, description, is_active, is_system").order("code"),
     supabase.from("account_balances").select("id, balance, total_debit, total_credit"),
   ])
   const accounts = (accountsRes.data ?? []) as Account[]

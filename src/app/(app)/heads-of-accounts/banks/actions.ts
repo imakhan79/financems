@@ -91,8 +91,11 @@ export async function updateBankAccount(id: string, _: ActionState, formData: Fo
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   const supabase = await createClient()
-  const { error } = await supabase.from("bank_accounts").update(parsed.data).eq("id", id)
+  const { is_active, ...bank } = parsed.data
+  const { error } = await supabase.from("bank_details").update(bank).eq("entity_id", id)
   if (error) return { error: error.code === "23505" ? "This bank account number is already registered." : error.message }
+  const ent = await supabase.from("entities").update({ is_active, name: `${bank.bank_name} - ${bank.account_number.slice(-4)}` }).eq("id", id)
+  if (ent.error) return { error: ent.error.message }
   revalidatePath(PATH)
   return { ok: true, message: "Bank details updated" }
 }
