@@ -1159,28 +1159,46 @@ from (values
   ('4900', 'Other Income', 'revenue', null, false, false, '4000')
 ) as v(code, name, type, subtype, is_group, is_system, parent);
 
-create temporary table _heads (code text, name text, cat text, grp text);
-insert into _heads values
-  ('5010', 'Cost of Goods Sold', 'cost_of_sales', '5000'),
-  ('6010', 'Salaries & Wages', 'administrative', '6000'),
-  ('6020', 'Rent', 'administrative', '6000'),
-  ('6030', 'Utilities', 'administrative', '6000'),
-  ('6040', 'Office Supplies', 'administrative', '6000'),
-  ('6050', 'Repairs & Maintenance', 'administrative', '6000'),
-  ('6060', 'Professional Fees', 'administrative', '6000'),
-  ('6070', 'Depreciation', 'administrative', '6000'),
-  ('6510', 'Advertising & Marketing', 'selling_distribution', '6500'),
-  ('6520', 'Travel & Conveyance', 'selling_distribution', '6500'),
-  ('6530', 'Freight Outward', 'selling_distribution', '6500'),
-  ('7010', 'Bank Charges', 'financial', '7000'),
-  ('7020', 'Markup / Interest', 'financial', '7000'),
-  ('7510', 'Miscellaneous Expenses', 'other', '7500')
-;
+-- Expense accounts and their heads. Plain VALUES (no temp table): the Supabase SQL
+-- editor may not keep temp tables between statements.
 insert into public.chart_of_accounts (code, name, type, parent_id)
-select h.code, h.name, 'expense', (select id from public.chart_of_accounts where code = h.grp) from _heads h;
+select v.code, v.name, 'expense', (select id from public.chart_of_accounts where code = v.grp)
+from (values
+  ('5010', 'Cost of Goods Sold', '5000'),
+  ('6010', 'Salaries & Wages', '6000'),
+  ('6020', 'Rent', '6000'),
+  ('6030', 'Utilities', '6000'),
+  ('6040', 'Office Supplies', '6000'),
+  ('6050', 'Repairs & Maintenance', '6000'),
+  ('6060', 'Professional Fees', '6000'),
+  ('6070', 'Depreciation', '6000'),
+  ('6510', 'Advertising & Marketing', '6500'),
+  ('6520', 'Travel & Conveyance', '6500'),
+  ('6530', 'Freight Outward', '6500'),
+  ('7010', 'Bank Charges', '7000'),
+  ('7020', 'Markup / Interest', '7000'),
+  ('7510', 'Miscellaneous Expenses', '7500')
+) as v(code, name, grp);
+
 insert into public.expense_heads (account_id, category)
-select a.id, h.cat::public.expense_category from _heads h join public.chart_of_accounts a on a.code = h.code;
-drop table _heads;
+select a.id, v.cat::public.expense_category
+from (values
+  ('5010', 'cost_of_sales'),
+  ('6010', 'administrative'),
+  ('6020', 'administrative'),
+  ('6030', 'administrative'),
+  ('6040', 'administrative'),
+  ('6050', 'administrative'),
+  ('6060', 'administrative'),
+  ('6070', 'administrative'),
+  ('6510', 'selling_distribution'),
+  ('6520', 'selling_distribution'),
+  ('6530', 'selling_distribution'),
+  ('7010', 'financial'),
+  ('7020', 'financial'),
+  ('7510', 'other')
+) as v(code, cat)
+join public.chart_of_accounts a on a.code = v.code;
 
 -- Backfill profiles for users who signed up before this migration ran
 -- (the earliest becomes admin, the rest viewers).
