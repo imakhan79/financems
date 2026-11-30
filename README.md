@@ -47,7 +47,10 @@ update public.profiles set role = 'accountant' where email = 'someone@example.co
 1. **Environment.** Copy `.env.example` to `.env.local` and fill in your Supabase URL and anon key.
 2. **Database.** Apply `supabase/migrations/*.sql`, either by pasting it into the Supabase SQL editor or with
    `npx supabase link --project-ref <ref> && npx supabase db push`.
-3. **Run.**
+3. **Demo data (optional).** After the first user has signed up, run `supabase/seed/demo_data.sql` in the
+   SQL editor to load Jan–Nov 2026 of sample activity (banks, parties, invoices, vouchers). It posts through
+   the app's own functions, runs once, and can't be undone (vouchers are only voidable), so use a demo project.
+4. **Run.**
    ```bash
    npm install
    npm run dev
