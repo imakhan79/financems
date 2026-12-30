@@ -133,6 +133,37 @@ export interface BankAccount {
   balance: string
 }
 
+export const BANK_ACCOUNT_TYPES = [
+  { value: "current", label: "Current" },
+  { value: "savings", label: "Savings" },
+  { value: "fixed_deposit", label: "Fixed deposit" },
+  { value: "overdraft", label: "Overdraft / running finance" },
+  { value: "other", label: "Other" },
+] as const
+
+/** Row of the bank_position view. */
+export interface BankPosition extends BankAccount {
+  house_bank: string
+  account_ref: string
+  account_type: (typeof BANK_ACCOUNT_TYPES)[number]["value"]
+  country: string
+  bank_key: string | null
+  city: string | null
+  contact_name: string | null
+  contact_phone: string | null
+  contact_email: string | null
+  opened_on: string | null
+  closed_on: string | null
+  overdraft_limit: string
+  minimum_balance: string
+  payment_limit: string | null
+  notes: string | null
+  available: string
+  statement_date: string | null
+  statement_balance: string | null
+  unmatched_lines: number
+}
+
 export interface Entity {
   id: string
   entity_type: EntityType

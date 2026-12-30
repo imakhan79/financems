@@ -1,44 +1,40 @@
 import type { Metadata } from "next"
-import { Landmark, Pencil, Plus } from "lucide-react"
+import Link from "next/link"
+import { AlertTriangle, Plus } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { canWrite, requireProfile } from "@/lib/auth"
 import { EmptyState, PageHeader } from "@/components/app/page-header"
 import { FormDialog } from "@/components/app/form-dialog"
+import { Stat } from "@/components/app/party/party-list"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate, formatMoney, toNumber } from "@/lib/format"
-import type { BankAccount } from "@/lib/types"
+import { BANK_ACCOUNT_TYPES, type BankPosition } from "@/lib/types"
 import { BankFields } from "./bank-form"
-import { createBankAccount, updateBankAccount } from "./actions"
+import { createBankAccount } from "./actions"
+import { BankStatus, bankWarnings, maskAccount } from "./status"
 
 export const metadata: Metadata = { title: "Bank Details" }
 
-function mask(n: string) {
-  return n.length <= 4 ? n : `•••• ${n.slice(-4)}`
-}
-
 export default async function BanksPage() {
   const profile = await requireProfile()
-  const writable = canWrite(profile.role)
   const supabase = await createClient()
-  const { data, error } = await supabase.from("bank_accounts_view").select("*").order("bank_name")
-  const banks = (data ?? []) as BankAccount[]
-  const totals = new Map<string, number>()
-  banks.filter((b) => b.is_active).forEach((b) => totals.set(b.currency, (totals.get(b.currency) ?? 0) + toNumber(b.balance)))
+  const { data, error } = await supabase.from("bank_position").select("*").order("house_bank").order("account_ref")
+  const banks = (data ?? []) as BankPosition[]
+  const houses = [...new Set(banks.map((b) => b.house_bank))].map((hb) => banks.filter((b) => b.house_bank === hb))
+  const currencies = [...new Set(banks.filter((b) => !b.closed_on).map((b) => b.currency))]
+  const sum = (cur: string, key: "balance" | "available") =>
+    banks.filter((b) => b.currency === cur && !b.closed_on).reduce((s, b) => s + toNumber(b[key]), 0)
+  const warnings = banks.flatMap((b) => bankWarnings(b).map((text) => ({ b, text })))
 
-  const addButton = writable && (
+  const addButton = canWrite(profile.role) && (
     <FormDialog
       title="Add bank account"
-      description="Creates a dedicated ledger account under 1100 Bank Accounts and posts the opening balance."
+      description="Creates a ledger account for it under 1100 Bank Accounts and posts the opening balance."
       action={createBankAccount}
       submitLabel="Add bank account"
       wide
-      trigger={
-        <Button>
-          <Plus /> Add bank account
-        </Button>
-      }
+      trigger={<Button><Plus /> Add bank account</Button>}
     >
       <BankFields />
     </FormDialog>
@@ -48,98 +44,72 @@ export default async function BanksPage() {
     <>
       <PageHeader
         title="Bank Details"
-        description="Company bank accounts. Each has its own ledger account, so its balance always matches the books."
+        description="Cash position by house bank. Open an account for its limits, signatories, cheques and statements."
         breadcrumbs={[{ label: "Heads of Accounts" }, { label: "Bank Details" }]}
         actions={addButton}
       />
-      {error && <p role="alert" className="mb-4 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">{error.message}</p>}
-
-      {banks.length === 0 ? (
-        <EmptyState
-          title="No bank accounts yet"
-          description="Add the company's current and savings accounts with their balances as of the day you start using the system."
-          action={addButton}
-        />
+      {error ? (
+        <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">{error.message}</p>
+      ) : banks.length === 0 ? (
+        <EmptyState title="No bank accounts yet" description="Add the company's accounts with their balances as of the day you start using the system." action={addButton} />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap gap-3">
-            {[...totals].map(([cur, total]) => (
-              <div key={cur} className="rounded-xl border bg-card px-4 py-3">
-                <div className="text-xs text-muted-foreground">Total in banks · {cur}</div>
-                <div className="text-xl font-semibold tabular-nums">{formatMoney(total, { currency: cur })}</div>
-              </div>
-            ))}
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {currencies.map((cur) => [
+              <Stat key={`${cur}b`} label={`Balance in books · ${cur}`} value={formatMoney(sum(cur, "balance"), { currency: cur })} tone={sum(cur, "balance") < 0 ? "bad" : undefined} />,
+              <Stat key={`${cur}a`} label={`Available with overdraft limits · ${cur}`} value={formatMoney(sum(cur, "available"), { currency: cur })} />,
+            ])}
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {banks.map((b) => (
-              <Card key={b.id} className={b.is_active ? "" : "opacity-60"}>
-                <CardHeader className="flex flex-row items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                      <Landmark className="size-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <CardTitle className="truncate text-base">{b.bank_name}</CardTitle>
-                      <p className="truncate text-sm text-muted-foreground">{b.account_title}</p>
-                    </div>
-                  </div>
-                  {writable && (
-                    <FormDialog
-                      title={`Edit ${b.bank_name}`}
-                      action={updateBankAccount.bind(null, b.id)}
-                      successMessage="Bank details updated"
-                      wide
-                      trigger={
-                        <Button variant="ghost" size="icon-sm" aria-label={`Edit ${b.bank_name}`}>
-                          <Pencil />
-                        </Button>
-                      }
-                    >
-                      <BankFields bank={b} />
-                    </FormDialog>
-                  )}
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                  <div>
-                    <div className="text-xs text-muted-foreground">Current balance</div>
-                    <div className={`text-2xl font-semibold tabular-nums ${toNumber(b.balance) < 0 ? "text-destructive" : ""}`}>
-                      {formatMoney(b.balance, { currency: b.currency })}
-                    </div>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Account no.</dt>
-                      <dd className="font-mono" title={b.account_number}>{mask(b.account_number)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Ledger account</dt>
-                      <dd className="font-mono">{b.gl_code}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Opening balance</dt>
-                      <dd className="tabular-nums">{formatMoney(b.opening_balance, { currency: false })}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">As of</dt>
-                      <dd>{formatDate(b.opening_date)}</dd>
-                    </div>
-                    {b.iban && (
-                      <div className="col-span-2">
-                        <dt className="text-xs text-muted-foreground">IBAN</dt>
-                        <dd className="font-mono text-xs break-all">{b.iban}</dd>
-                      </div>
-                    )}
-                    {(b.branch || b.swift_code) && (
-                      <div className="col-span-2 flex gap-2">
-                        {b.branch && <Badge variant="secondary">{b.branch}</Badge>}
-                        {b.swift_code && <Badge variant="outline" className="font-mono">{b.swift_code}</Badge>}
-                        {!b.is_active && <Badge variant="outline">Inactive</Badge>}
-                      </div>
-                    )}
-                  </dl>
-                </CardContent>
-              </Card>
-            ))}
+          {warnings.length > 0 && (
+            <ul className="mb-4 grid gap-1 rounded-xl border bg-card px-4 py-3 text-sm">
+              {warnings.map(({ b, text }) => (
+                <li key={b.id + text} className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                  <span><Link href={`/heads-of-accounts/banks/${b.id}`} className="font-medium hover:underline">{b.bank_name} {b.account_ref}</Link>: {text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">Account</TableHead>
+                  <TableHead className="hidden lg:table-cell">Type</TableHead>
+                  <TableHead className="hidden xl:table-cell">Ledger</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Available</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Last statement</TableHead>
+                  <TableHead className="hidden pr-4 sm:table-cell">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              {houses.map((rows) => (
+                <TableBody key={rows[0].house_bank}>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableCell colSpan={7} className="pl-4">
+                      <span className="font-mono text-xs">{rows[0].house_bank}</span> <span className="font-semibold">{rows[0].bank_name}</span>
+                      {rows[0].swift_code && <span className="ml-2 font-mono text-xs text-muted-foreground">{rows[0].swift_code}</span>}
+                    </TableCell>
+                  </TableRow>
+                  {rows.map((b) => (
+                    <TableRow key={b.id}>
+                      <TableCell className="pl-4">
+                        <Link href={`/heads-of-accounts/banks/${b.id}`} className="font-medium hover:underline">{b.account_ref} · {b.account_title}</Link>
+                        <div className="font-mono text-xs text-muted-foreground">{maskAccount(b.account_number)}</div>
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground lg:table-cell">{BANK_ACCOUNT_TYPES.find((t) => t.value === b.account_type)?.label}</TableCell>
+                      <TableCell className="hidden font-mono text-xs xl:table-cell">{b.gl_code}</TableCell>
+                      <TableCell className={`text-right font-medium tabular-nums ${toNumber(b.balance) < 0 ? "text-destructive" : ""}`}>{formatMoney(b.balance, { currency: b.currency })}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums md:table-cell">{formatMoney(b.available, { currency: false })}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums md:table-cell">
+                        {b.statement_date ? <>{formatMoney(b.statement_balance, { currency: false })}<div className="text-xs text-muted-foreground">{formatDate(b.statement_date)}</div></> : <span className="text-muted-foreground">None yet</span>}
+                      </TableCell>
+                      <TableCell className="hidden pr-4 sm:table-cell"><BankStatus bank={b} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              ))}
+            </Table>
           </div>
         </>
       )}
