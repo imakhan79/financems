@@ -1,6 +1,6 @@
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
-import type { AccountType, AccountSubtype, EntityType } from "@/lib/types"
+import type { AccountType, AccountSubtype, EntityType, VoucherType } from "@/lib/types"
 
 export interface AccountOption {
   id: string
@@ -8,6 +8,9 @@ export interface AccountOption {
   name: string
   type: AccountType
   subtype: AccountSubtype | null
+  /** null = every journal */
+  allowed_voucher_types?: VoucherType[] | null
+  default_tax_rate?: string | number | null
 }
 export interface PartyOption {
   id: string
@@ -28,7 +31,7 @@ export async function loadPostingLookups() {
   const [accounts, parties, balances, banks] = await Promise.all([
     supabase
       .from("chart_of_accounts")
-      .select("id, code, name, type, subtype")
+      .select("id, code, name, type, subtype, allowed_voucher_types")
       .eq("is_active", true)
       .eq("is_group", false)
       .order("code"),

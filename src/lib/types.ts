@@ -1,5 +1,5 @@
 export type AppRole = "admin" | "accountant" | "viewer"
-export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense"
+export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense" | "off_balance"
 export type AccountSubtype =
   | "cash"
   | "bank"
@@ -21,12 +21,34 @@ export const ACCOUNT_TYPES: { value: AccountType; label: string; normal: "debit"
   { value: "equity", label: "Equity", normal: "credit" },
   { value: "revenue", label: "Revenue", normal: "credit" },
   { value: "expense", label: "Expense", normal: "debit" },
+  { value: "off_balance", label: "Off balance", normal: "credit" },
 ]
 
-/** Subtypes a user may assign directly; the rest are system-managed. */
-export const USER_SUBTYPES: { value: AccountSubtype; label: string; type: AccountType }[] = [
-  { value: "cash", label: "Cash", type: "asset" },
-]
+/** Detailed account types (same list as Odoo). The base type and control subtype follow from these in the database. */
+export const DETAIL_TYPES = [
+  { value: "asset_receivable", label: "Receivable", type: "asset" },
+  { value: "asset_cash", label: "Bank and Cash", type: "asset" },
+  { value: "asset_current", label: "Current Assets", type: "asset" },
+  { value: "asset_non_current", label: "Non-current Assets", type: "asset" },
+  { value: "asset_prepayments", label: "Prepayments", type: "asset" },
+  { value: "asset_fixed", label: "Fixed Assets", type: "asset" },
+  { value: "liability_payable", label: "Payable", type: "liability" },
+  { value: "liability_credit_card", label: "Credit Card", type: "liability" },
+  { value: "liability_current", label: "Current Liabilities", type: "liability" },
+  { value: "liability_non_current", label: "Non-current Liabilities", type: "liability" },
+  { value: "equity", label: "Equity", type: "equity" },
+  { value: "equity_unaffected", label: "Current Year Earnings", type: "equity" },
+  { value: "income", label: "Income", type: "revenue" },
+  { value: "income_other", label: "Other Income", type: "revenue" },
+  { value: "expense", label: "Expenses", type: "expense" },
+  { value: "expense_other", label: "Other Expenses", type: "expense" },
+  { value: "expense_depreciation", label: "Depreciation", type: "expense" },
+  { value: "expense_direct_cost", label: "Cost of Revenue", type: "expense" },
+  { value: "off_balance", label: "Off-Balance Sheet", type: "off_balance" },
+] as const satisfies readonly { value: string; label: string; type: AccountType }[]
+export type DetailType = (typeof DETAIL_TYPES)[number]["value"]
+export const DETAIL_TYPE_VALUES = DETAIL_TYPES.map((d) => d.value) as [DetailType, ...DetailType[]]
+export const detailType = (v: DetailType) => DETAIL_TYPES.find((d) => d.value === v)!
 
 export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
   { value: "cost_of_sales", label: "Cost of sales" },
@@ -65,6 +87,22 @@ export interface Account {
   description: string | null
   is_active: boolean
   is_system: boolean
+}
+
+/** Row of the account_overview view. */
+export interface AccountRow extends Account {
+  detail_type: DetailType
+  code_from: string | null
+  code_to: string | null
+  allow_reconcile: boolean
+  allowed_voucher_types: VoucherType[] | null
+  default_tax_rate: string | null
+  tags: string[]
+  balance: string
+  opening_debit: string
+  opening_credit: string
+  entry_count: number
+  has_postings: boolean
 }
 
 export interface AccountBalance extends Omit<Account, "description"> {
