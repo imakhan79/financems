@@ -119,12 +119,12 @@ export function VoucherForm({
       .map(([invoice_id, amount]) => ({ invoice_id, amount: Number(amount) })),
   })
 
-  const groups = ["asset", "liability", "equity", "revenue", "expense"] as const
+  const groups = (["asset", "liability", "equity", "revenue", "expense", "off_balance"] as const).filter((g) => accounts.some((a) => a.type === g))
   const accountOptions = (current: string) =>
     groups.map((g) => (
-      <optgroup key={g} label={g[0].toUpperCase() + g.slice(1)}>
+      <optgroup key={g} label={(g[0].toUpperCase() + g.slice(1)).replace("_", " ")}>
         {accounts
-          .filter((a) => a.type === g && (mode === "journal" || a.id !== cashBankId || a.id === current))
+          .filter((a) => a.type === g && (a.id === current || !a.allowed_voucher_types || a.allowed_voucher_types.includes(voucherType)) && (mode === "journal" || a.id !== cashBankId || a.id === current))
           .map((a) => (
             <option key={a.id} value={a.id}>
               {a.code} · {a.name}

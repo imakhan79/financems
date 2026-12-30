@@ -44,7 +44,9 @@ export function InvoiceForm({
   const [dueDate, setDueDate] = useState(draft?.due_date ?? today)
   const [notes, setNotes] = useState(draft?.notes ?? "")
   const [termsText, setTermsText] = useState(draft?.terms ?? terms)
-  const newLine = () => ({ key: k++, description: "", revenue_account_id: revenueAccounts[0]?.id ?? "", quantity: "1", unit_price: "", discount_pct: "0", tax_rate: String(defaultTaxRate) })
+  // An account's own default tax rate wins over the company default.
+  const taxFor = (accountId: string) => String(Number(revenueAccounts.find((a) => a.id === accountId)?.default_tax_rate ?? defaultTaxRate))
+  const newLine = () => ({ key: k++, description: "", revenue_account_id: revenueAccounts[0]?.id ?? "", quantity: "1", unit_price: "", discount_pct: "0", tax_rate: taxFor(revenueAccounts[0]?.id ?? "") })
   const [lines, setLines] = useState(() => (draft?.lines.length ? draft.lines.map((l) => ({ ...l, key: k++ })) : [newLine()]))
 
   const calc = lines.map((l) => {
@@ -110,7 +112,7 @@ export function InvoiceForm({
           {lines.map((l, i) => (
             <div key={l.key} className="grid gap-2 rounded-lg border p-2 lg:items-center lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1.6fr)_5rem_7rem_4.5rem_4.5rem_7rem_2rem] lg:border-0 lg:p-0">
               <Input aria-label={`Item ${i + 1} description`} value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} required maxLength={300} placeholder="Item or service" />
-              <NativeSelect aria-label={`Item ${i + 1} revenue account`} value={l.revenue_account_id} onChange={(e) => update(l.key, { revenue_account_id: e.target.value })} required>
+              <NativeSelect aria-label={`Item ${i + 1} revenue account`} value={l.revenue_account_id} onChange={(e) => update(l.key, { revenue_account_id: e.target.value, tax_rate: taxFor(e.target.value) })} required>
                 {revenueAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
               </NativeSelect>
               <Input aria-label={`Item ${i + 1} quantity`} type="number" min="0.001" step="0.001" className="text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} required />

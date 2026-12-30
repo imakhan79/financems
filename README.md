@@ -6,7 +6,7 @@ shadcn/ui, Zustand, Recharts and Supabase (PostgreSQL + Row-Level Security).
 ## Modules (sidebar)
 
 1. **Dashboard** (`/dashboard`): cash on hand, AP, AR, 12-month net income, revenue vs expense trend (Recharts), top expenses, receivables aging, bank balances, invoices due.
-2. **Heads of Accounts**: Chart of Accounts (grouped CRUD with group/postable accounts), Bank Details, Vendors (AP), Customers (AR), Expense Heads (categories, budgets, spend).
+2. **Heads of Accounts**: Chart of Accounts (Odoo-style: detailed account types, code-prefix groups, filters and grouping, tags, allowed journals, default taxes, opening-balance setup, reconciliation, merge, CSV import/export, change history), Bank Details, Vendors (AP), Customers (AR), Expense Heads (categories, budgets, spend).
 3. **Accounts Transaction File**: Payment Vouchers (BPV/CPV toggle), Receipt Vouchers (BRV/CRV toggle, applied to invoices), Journal Vouchers (multi-line; Σ Dr = Σ Cr enforced before submit and in the DB), Invoices (lines with qty, rate, discount %, tax %; draft → issue → print).
 4. **Reports (read-only)**: Ledger (any head, date-filtered, optional party, running balance), Trial Balance, Profit & Loss, Balance Sheet, Invoice-Wise Report (Paid / Pending / Part-paid / Overdue).
 
@@ -45,7 +45,8 @@ update public.profiles set role = 'accountant' where email = 'someone@example.co
 ## Setup
 
 1. **Environment.** Copy `.env.example` to `.env.local` and fill in your Supabase URL and anon key.
-2. **Database.** Apply `supabase/migrations/*.sql`, either by pasting it into the Supabase SQL editor or with
+2. **Database.** Apply `supabase/migrations/*.sql` in order, **one file per run** (`20261230000001` adds an enum
+   value that must be committed before `20261230000002` uses it), either by pasting it into the Supabase SQL editor or with
    `npx supabase link --project-ref <ref> && npx supabase db push`.
 3. **Demo data (optional).** After the first user has signed up, run `supabase/seed/demo_data.sql` in the
    SQL editor to load Jan–Nov 2026 of sample activity (banks, parties, invoices, vouchers). It posts through
