@@ -11,10 +11,12 @@ import { Stat } from "@/components/app/party/party-list"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { formatMoney, toNumber } from "@/lib/format"
+import { formatMoney, todayISO, toNumber } from "@/lib/format"
 import { VOUCHER_LABELS, detailType } from "@/lib/types"
 import { AccountFields } from "../account-form"
 import { updateAccount } from "../actions"
+import { monthStarts, monthsBack, periodRange } from "@/lib/periods"
+import { TrendChart } from "./trend-chart"
 import { describeChange, type HistoryEntry } from "./history"
 import { JournalItems, type JournalItem } from "./journal-items"
 
@@ -35,7 +37,15 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const supabase = await createClient()
   let query = supabase.from("account_journal_items").select("*", { count: "exact" }).eq("account_id", id)
   if (open) query = query.is("reconciliation_id", null)
-  const [items, history] = await Promise.all([
+  const today = todayISO()
+  const settings = await supabase.from("company_settings").select("fiscal_year_start_month").single()
+  const year = periodRange("year", today, settings.data?.fiscal_year_start_month ?? 7)!
+  const [trend, ytd, head, items, history] = await Promise.all([
+    supabase.rpc("account_trends", { p_to: today, p_months: 24, p_account_id: id }),
+    supabase
+      .rpc("account_insights", { p_from: year.from, p_to: year.to, p_compare_from: monthsBack(year.from, 12), p_compare_to: monthsBack(year.to, 12) })
+      .eq("account_id", id),
+    supabase.from("expense_heads").select("monthly_budget").eq("account_id", id).maybeSingle(),
     query
       .order("voucher_date", { ascending: false })
       .order("voucher_created_at", { ascending: false })
@@ -44,6 +54,11 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
       .range((page - 1) * PAGE, page * PAGE - 1),
     supabase.rpc("account_history", { p_account_id: id }),
   ])
+  const points = ((trend.data as { points: (string | number)[] }[] | null)?.[0]?.points ?? []).map(Number)
+  const months = monthStarts(today, 12)
+  const chart = points.length === 24 ? months.map((month, i) => ({ month, current: points[i + 12], previous: points[i] })) : []
+  const ytdRow = (ytd.data as { value: string; compare_value: string | null }[] | null)?.[0]
+  const isFlow = account.type === "revenue" || account.type === "expense"
   const children = accounts.filter((a) => a.parent_id === id)
   const parent = accounts.find((a) => a.id === account.parent_id)
   const opening = toNumber(account.opening_debit) - toNumber(account.opening_credit)
@@ -83,11 +98,17 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         }
       />
       {!account.is_group && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
-          <Stat label="Balance" value={formatMoney(account.balance)} />
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label={isFlow ? "Balance, all time" : "Balance"} value={formatMoney(account.balance)} />
+          {ytdRow && (
+            <Stat label={isFlow ? "This fiscal year to date" : "One year ago"} value={formatMoney(isFlow ? ytdRow.value : ytdRow.compare_value)} />
+          )}
           <Stat label="Opening balance" value={opening ? `${formatMoney(Math.abs(opening))} ${opening > 0 ? "Dr" : "Cr"}` : "—"} />
           <Stat label="Journal items" value={String(account.entry_count)} />
         </div>
+      )}
+      {chart.length > 0 && (
+        <TrendChart data={chart} isFlow={isFlow} budget={head.data?.monthly_budget ? Number(head.data.monthly_budget) : null} name={account.name} />
       )}
       <Card className="mb-6">
         <CardContent>

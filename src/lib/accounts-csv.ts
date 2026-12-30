@@ -18,6 +18,7 @@ export interface ImportRow {
 
 const HEADERS = ["Code", "Account Name", "Type", "Parent Code", "Group", "Code Prefix From", "Code Prefix To", "Allow Reconciliation", "Default Tax %", "Tags", "Internal Notes", "Active"]
 
+// The import ignores the balance column that the export adds after these.
 /** Quote for CSV; a leading ' stops spreadsheets from running text as a formula. */
 function cell(v: string) {
   const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
@@ -25,7 +26,7 @@ function cell(v: string) {
 }
 const uncell = (v: string) => v.replace(/^'(?=[=+\-@\t\r])/, "").trim()
 
-export function accountsToCsv(rows: AccountRow[], all: AccountRow[]) {
+export function accountsToCsv(rows: AccountRow[], all: AccountRow[], period?: string) {
   const codeOf = new Map(all.map((a) => [a.id, a.code]))
   const yes = (b: boolean) => (b ? "Yes" : "No")
   const lines = rows.map((a) =>
@@ -33,10 +34,10 @@ export function accountsToCsv(rows: AccountRow[], all: AccountRow[]) {
       a.code, a.name, DETAIL_TYPES.find((d) => d.value === a.detail_type)?.label ?? a.detail_type,
       a.parent_id ? (codeOf.get(a.parent_id) ?? "") : "", yes(a.is_group), a.code_from ?? "", a.code_to ?? "",
       yes(a.allow_reconcile), a.default_tax_rate === null ? "" : String(Number(a.default_tax_rate)), a.tags.join("; "), a.description ?? "", yes(a.is_active),
-    ].map(cell).join(","),
+    ].map(cell).concat(a.is_group ? "" : String(Number(a.balance))).join(","),
   )
   // BOM so Excel reads UTF-8.
-  return "\uFEFF" + [HEADERS.join(","), ...lines].join("\r\n")
+  return "\uFEFF" + [[...HEADERS, cell(period ? `Balance ${period}` : "Balance")].join(","), ...lines].join("\r\n")
 }
 
 export function parseCsv(text: string): string[][] {

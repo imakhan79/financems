@@ -19,10 +19,12 @@ import { NativeSelect } from "@/components/app/form-fields"
 import { EmptyState, Money } from "@/components/app/page-header"
 import { DETAIL_TYPES, detailType, type AccountRow, type AccountType, type ActionState, type DetailType } from "@/lib/types"
 import { accountsToCsv } from "@/lib/accounts-csv"
-import { toNumber } from "@/lib/format"
+import type { Range } from "@/lib/periods"
+import { formatMoney, toNumber } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { AccountFields, DetailTypeOptions, isManaged } from "./account-form"
 import { ConfirmDialog, MergeDialog } from "./dialogs"
+import { Sparkline } from "./sparkline"
 import { deleteAccounts, duplicateAccount, patchAccounts, updateAccount } from "./actions"
 
 const PATH = "/heads-of-accounts/chart-of-accounts"
@@ -43,9 +45,11 @@ const OTHER_FILTERS = [
   { key: "reconcile", label: "Allows reconciliation", test: (a: AccountRow) => a.allow_reconcile },
 ]
 type GroupBy = "group" | "type" | "none"
-type SortKey = "code" | "name" | "type" | "balance"
-type ColKey = "type" | "reconcile" | "opening" | "tax" | "journals" | "tags"
+type SortKey = "code" | "name" | "type" | "balance" | "change"
+type ColKey = "trend" | "budget" | "type" | "reconcile" | "opening" | "tax" | "journals" | "tags"
 const COLUMNS: { key: ColKey; label: string }[] = [
+  { key: "trend", label: "12-month trend" },
+  { key: "budget", label: "Budget" },
   { key: "type", label: "Type" },
   { key: "reconcile", label: "Allow reconciliation" },
   { key: "opening", label: "Opening balance" },
@@ -53,15 +57,34 @@ const COLUMNS: { key: ColKey; label: string }[] = [
   { key: "journals", label: "Allowed journals" },
   { key: "tags", label: "Tags" },
 ]
+const change = (a: AccountRow) => toNumber(a.balance) - (a.compare ?? 0)
+/** Adds up balance, comparison, budget and trend for a group or type heading. */
+function totals(rows: AccountRow[]): Pick<AccountRow, "balance" | "compare" | "budget" | "trend"> {
+  // A heading's budget only means something if everything spent under it is budgeted.
+  const unbudgeted = rows.some((a) => (a.budget ?? null) === null && toNumber(a.balance) !== 0)
+  const budgets = unbudgeted ? [] : rows.filter((a) => (a.budget ?? null) !== null)
+  const trends = rows.flatMap((a) => (a.trend ? [a.trend] : []))
+  return {
+    balance: String(rows.reduce((s, a) => s + toNumber(a.balance), 0)),
+    compare: rows.reduce((s, a) => s + (a.compare ?? 0), 0),
+    budget: budgets.length ? budgets.reduce((s, a) => s + a.budget!, 0) : null,
+    trend: trends.length ? trends[0].map((_, i) => trends.reduce((s, t) => s + t[i], 0)) : undefined,
+  }
+}
 type Line = { kind: "account"; a: AccountRow; depth: number } | { kind: "head"; id: string; label: ReactNode; count: number; total: number | null; depth: number }
 
 export function AccountsView({
-  accounts, initialType, writable, isAdmin,
+  accounts, initialType, writable, isAdmin, insights, period, comparing,
 }: {
   accounts: AccountRow[]
   initialType?: AccountType
   writable: boolean
   isAdmin: boolean
+  /** Trend data is available. */
+  insights: boolean
+  /** Balances cover this period; null means all time. */
+  period: Range | null
+  comparing: boolean
 }) {
   const router = useRouter()
   const [query, setQuery] = useState("")
@@ -70,7 +93,7 @@ export function AccountsView({
   const [groupBy, setGroupBy] = useState<GroupBy>("group")
   const [panel, setPanel] = useState<string | null>(null)
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "code", dir: 1 })
-  const [cols, setCols] = useState<Set<ColKey>>(() => new Set(["type", "reconcile", "tags"]))
+  const [cols, setCols] = useState<Set<ColKey>>(() => new Set(["type", "trend", "tags"]))
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [confirm, setConfirm] = useState<{ kind: "delete" | "merge"; accounts: AccountRow[] } | null>(null)
@@ -106,6 +129,7 @@ export function AccountsView({
   const compare = (a: AccountRow, b: AccountRow) => {
     const c =
       sort.key === "balance" ? toNumber(a.balance) - toNumber(b.balance)
+      : sort.key === "change" ? change(a) - change(b)
       : sort.key === "name" ? a.name.localeCompare(b.name)
       : sort.key === "type" ? DETAIL_TYPES.findIndex((d) => d.value === a.detail_type) - DETAIL_TYPES.findIndex((d) => d.value === b.detail_type)
       : a.code.localeCompare(b.code)
@@ -130,11 +154,10 @@ export function AccountsView({
     for (const a of accounts) if (shown.has(a.id)) children.set(a.parent_id, [...(children.get(a.parent_id) ?? []), a])
     // Totals cover the listed accounts, so they always equal the rows underneath.
     const leafSet = new Set(leaves.map((a) => a.id))
-    const total = (id: string): number =>
-      (children.get(id) ?? []).reduce((s, a) => s + (a.is_group ? total(a.id) : leafSet.has(a.id) ? toNumber(a.balance) : 0), 0)
+    const below = (id: string): AccountRow[] => (children.get(id) ?? []).flatMap((a) => (a.is_group ? below(a.id) : leafSet.has(a.id) ? [a] : []))
     const walk = (parent: string | null, depth: number) => {
       for (const a of (children.get(parent) ?? []).sort(compare)) {
-        lines.push({ kind: "account", a: a.is_group ? { ...a, balance: String(total(a.id)) } : a, depth })
+        lines.push({ kind: "account", a: a.is_group ? { ...a, ...totals(below(a.id)) } : a, depth })
         if (a.is_group && !collapsed.has(a.id)) walk(a.id, depth + 1)
       }
     }
@@ -157,7 +180,7 @@ export function AccountsView({
   }
   const exportCsv = () => {
     const rows = selection.length ? selection : groupBy === "group" ? selectable.map((id) => byId.get(id)!) : leaves
-    const url = URL.createObjectURL(new Blob([accountsToCsv(rows, accounts)], { type: "text/csv;charset=utf-8" }))
+    const url = URL.createObjectURL(new Blob([accountsToCsv(rows, accounts, period ? `${period.from} to ${period.to}` : undefined)], { type: "text/csv;charset=utf-8" }))
     const link = Object.assign(document.createElement("a"), { href: url, download: "chart-of-accounts.csv" })
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -169,7 +192,9 @@ export function AccountsView({
     ...(status !== "active" ? [{ key: "status", label: status === "archived" ? "Archived" : "Including archived", off: () => setStatus("active") }] : []),
     ...(panel ? [{ key: "panel", label: `Group: ${byId.get(panel)?.name}`, off: () => setPanel(null) }] : []),
   ]
-  const show = (c: ColKey) => cols.has(c)
+  const hasBudgets = period !== null && accounts.some((a) => a.budget !== null && a.budget !== undefined)
+  const show = (c: ColKey) => cols.has(c) && (c !== "trend" || insights) && (c !== "budget" || hasBudgets)
+  const ledgerRange = period ? `&from=${period.from}&to=${period.to}` :''
 
   const sortHead = (k: SortKey, label: string, className?: string) => (
     <TableHead className={className} aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
@@ -263,8 +288,9 @@ export function AccountsView({
         </div>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-        <GroupPanel accounts={accounts} selected={panel} onSelect={setPanel} />
+      {/* Comparison columns need the panel's width. */}
+      <div className={cn("grid items-start gap-4", !comparing && "xl:grid-cols-[13rem_minmax(0,1fr)]")}>
+        {!comparing && <GroupPanel accounts={accounts} selected={panel} onSelect={setPanel} />}
         <Card className="overflow-hidden p-0">
           {lines.length === 0 ? (
             <div className="p-6"><EmptyState title="No accounts match" description="Remove a filter or try a different search." /></div>
@@ -290,14 +316,18 @@ export function AccountsView({
                   {show("journals") && <TableHead className="hidden md:table-cell">Journals</TableHead>}
                   {show("tags") && allTags.length > 0 && <TableHead className="hidden lg:table-cell">Tags</TableHead>}
                   {show("opening") && <><TableHead className="hidden text-right md:table-cell">Opening Dr</TableHead><TableHead className="hidden text-right md:table-cell">Opening Cr</TableHead></>}
+                  {show("trend") && <TableHead className="hidden lg:table-cell">12 months</TableHead>}
                   {sortHead("balance", "Balance", "text-right")}
+                  {show("budget") && <TableHead className="hidden text-right md:table-cell">Budget</TableHead>}
+                  {comparing && <TableHead className="hidden text-right sm:table-cell">Compared</TableHead>}
+                  {comparing && sortHead("change", "Change", "hidden text-right sm:table-cell")}
                   <TableHead className="w-20 pr-4"><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {lines.map((l) => {
                   if (l.kind === "head") {
-                    const extra = (writable ? 1 : 0) + 2 + (show("type") ? 1 : 0) + (show("reconcile") ? 1 : 0) + (show("tax") ? 1 : 0) + (show("journals") ? 1 : 0) + (show("tags") && allTags.length ? 1 : 0) + (show("opening") ? 2 : 0)
+                    const extra = (writable ? 1 : 0) + 2 + (show("type") ? 1 : 0) + (show("reconcile") ? 1 : 0) + (show("tax") ? 1 : 0) + (show("journals") ? 1 : 0) + (show("tags") && allTags.length ? 1 : 0) + (show("opening") ? 2 : 0) + (show("trend") ? 1 : 0) + (show("budget") ? 1 : 0) + (comparing ? 2 : 0)
                     // Hidden responsive columns make a fixed colSpan wrong on small screens, so the total sits in the same cell.
                     return (
                       <TableRow key={l.id} className="bg-muted/40 hover:bg-muted/60">
@@ -354,9 +384,13 @@ export function AccountsView({
                       {show("opening") && [a.opening_debit, a.opening_credit].map((v, i) => (
                         <TableCell key={i} className="hidden text-right md:table-cell">{toNumber(v) ? <Money value={v} /> : ""}</TableCell>
                       ))}
+                      {show("trend") && <TableCell className="hidden py-0 lg:table-cell">{a.trend && <Sparkline points={a.trend} label={a.name} />}</TableCell>}
                       <TableCell className={cn("text-right", a.is_group && "font-semibold")}>
                         {a.is_group ? <Money value={a.balance} /> : <Link href={`${PATH}/${a.id}#items`} className="hover:underline"><Money value={a.balance} /></Link>}
                       </TableCell>
+                      {show("budget") && <TableCell className="hidden text-right md:table-cell"><BudgetCell actual={toNumber(a.balance)} budget={a.budget} /></TableCell>}
+                      {comparing && <TableCell className="hidden text-right text-muted-foreground sm:table-cell"><Money value={a.compare ?? 0} className="text-muted-foreground" /></TableCell>}
+                      {comparing && <TableCell className="hidden text-right sm:table-cell"><ChangeCell value={change(a)} base={a.compare ?? 0} /></TableCell>}
                       <TableCell className="pr-4">
                         <div className="flex justify-end gap-1">
                           {writable && (
@@ -371,7 +405,7 @@ export function AccountsView({
                             <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`More actions for ${a.name}`}><MoreHorizontal /></Button>} />
                             <DropdownMenuContent align="end" className="w-44">
                               <DropdownMenuItem onClick={() => router.push(`${PATH}/${a.id}`)}>Open account</DropdownMenuItem>
-                              {!a.is_group && <DropdownMenuItem onClick={() => router.push(`/reports/ledger?account=${a.id}`)}>Ledger report</DropdownMenuItem>}
+                              {!a.is_group && <DropdownMenuItem onClick={() => router.push(`/reports/ledger?account=${a.id}${ledgerRange}`)}>Ledger report</DropdownMenuItem>}
                               {writable && (
                                 <>
                                   <DropdownMenuSeparator />
@@ -404,6 +438,35 @@ export function AccountsView({
       )}
       {confirm?.kind === "merge" && <MergeDialog accounts={confirm.accounts} onClose={() => setConfirm(null)} onDone={clear} />}
     </div>
+  )
+}
+
+function ChangeCell({ value, base }: { value: number; base: number }) {
+  if (Math.abs(value) < 0.005) return <span className="text-muted-foreground">—</span>
+  const Icon = value > 0 ? ArrowUp : ArrowDown
+  // No colour: whether a rise is good depends on the account.
+  return (
+    <span className="inline-flex flex-col items-end leading-tight tabular-nums">
+      <span>{formatMoney(value, { currency: false })}</span>
+      <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+        <Icon className="size-3" aria-hidden />
+        {base === 0 ? "new" : `${Math.abs((value / base) * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`}
+      </span>
+    </span>
+  )
+}
+
+function BudgetCell({ actual, budget }: { actual: number; budget?: number | null }) {
+  if (budget === null || budget === undefined) return null
+  const over = actual > budget
+  const pct = budget > 0 ? Math.round((actual / budget) * 100) : null
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      <Money value={budget} />
+      <span className={cn("text-xs", over ? "font-medium text-destructive" : "text-muted-foreground")}>
+        {pct === null ? (over ? "Over budget" : "") : over ? `Over: ${pct}% used` : `${pct}% used`}
+      </span>
+    </span>
   )
 }
 

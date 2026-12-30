@@ -103,6 +103,10 @@ export interface AccountRow extends Account {
   opening_credit: string
   entry_count: number
   has_postings: boolean
+  /** Set by the insights functions; absent when they are unavailable. */
+  compare?: number | null
+  budget?: number | null
+  trend?: number[]
 }
 
 export interface AccountBalance extends Omit<Account, "description"> {
