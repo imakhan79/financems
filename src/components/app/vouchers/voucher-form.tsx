@@ -61,6 +61,13 @@ export function VoucherForm({
   const [partyId, setPartyId] = useState(defaultPartyId ?? "")
   const [narration, setNarration] = useState("")
   const [instrument, setInstrument] = useState({ type: "", no: "", date: "" })
+  // Offer the next cheque from the book, but never replace a number the user typed.
+  const chequeFor = (bankId: string) => (mode === "payment" ? (cashBank.find((c) => c.id === bankId)?.nextCheque ?? "") : "")
+  const pickInstrument = (type: string, bankId: string) =>
+    setInstrument((cur) => {
+      const suggested = cur.no === "" || cashBank.some((c) => c.nextCheque === cur.no)
+      return { ...cur, type, no: suggested ? (type === "cheque" ? chequeFor(bankId) : "") : cur.no }
+    })
   const party = parties.find((p) => p.id === partyId)
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const ap = accounts.find((a) => a.subtype === "accounts_payable")
@@ -154,7 +161,9 @@ export function VoucherForm({
                     aria-checked={channel === c}
                     onClick={() => {
                       setChannel(c)
-                      setCashBankId(cashBank.find((x) => x.kind === c)?.id ?? "")
+                      const next = cashBank.find((x) => x.kind === c)?.id ?? ""
+                      setCashBankId(next)
+                      pickInstrument(instrument.type, next)
                     }}
                     className={cn("rounded-md px-4 py-1.5 text-sm font-medium transition-colors", channel === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
                   >
@@ -169,7 +178,7 @@ export function VoucherForm({
           </Field>
           {mode !== "journal" && (
             <Field label={channel === "bank" ? "Bank account" : "Cash account"} htmlFor="v-cb">
-              <NativeSelect id="v-cb" value={cashBankId} onChange={(e) => setCashBankId(e.target.value)} required>
+              <NativeSelect id="v-cb" value={cashBankId} onChange={(e) => { setCashBankId(e.target.value); pickInstrument(instrument.type, e.target.value) }} required>
                 {channelAccounts.length === 0 && <option value="">No {channel} accounts — add one first</option>}
                 {channelAccounts.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -193,7 +202,7 @@ export function VoucherForm({
           {mode !== "journal" && channel === "bank" && (
             <>
               <Field label="Instrument" htmlFor="v-inst">
-                <NativeSelect id="v-inst" value={instrument.type} onChange={(e) => setInstrument({ ...instrument, type: e.target.value })}>
+                <NativeSelect id="v-inst" value={instrument.type} onChange={(e) => pickInstrument(e.target.value, cashBankId)}>
                   <option value="">—</option>
                   {INSTRUMENTS.filter((i) => i.value !== "cash").map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
                 </NativeSelect>

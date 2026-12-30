@@ -6,7 +6,7 @@ shadcn/ui, Zustand, Recharts and Supabase (PostgreSQL + Row-Level Security).
 ## Modules (sidebar)
 
 1. **Dashboard** (`/dashboard`): cash on hand, AP, AR, 12-month net income, revenue vs expense trend (Recharts), top expenses, receivables aging, bank balances, invoices due.
-2. **Heads of Accounts**: Chart of Accounts (Odoo-style: detailed account types, code-prefix groups, filters and grouping, tags, allowed journals, default taxes, opening-balance setup, reconciliation, merge, CSV import/export, change history), Bank Details, Vendors (AP), Customers (AR), Expense Heads (categories, budgets, spend).
+2. **Heads of Accounts**: Chart of Accounts (Odoo-style: detailed account types, code-prefix groups, filters and grouping, tags, allowed journals, default taxes, opening-balance setup, reconciliation, merge, CSV import/export, change history), Bank Details (SAP-style: house banks, limits, signatories, cheque books and register, statement import, matching, reconciliation), Vendors (AP), Customers (AR), Expense Heads (categories, budgets, spend).
 3. **Accounts Transaction File**: Payment Vouchers (BPV/CPV toggle), Receipt Vouchers (BRV/CRV toggle, applied to invoices), Journal Vouchers (multi-line; Σ Dr = Σ Cr enforced before submit and in the DB), Invoices (lines with qty, rate, discount %, tax %; draft → issue → print).
 4. **Reports (read-only)**: Ledger (any head, date-filtered, optional party, running balance), Trial Balance, Profit & Loss, Balance Sheet, Invoice-Wise Report (Paid / Pending / Part-paid / Overdue).
 
